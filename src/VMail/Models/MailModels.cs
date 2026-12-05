@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Media;
 using MailKit;
 
@@ -20,7 +21,9 @@ public enum MailFolderKind
 {
     Inbox,
     Starred,
+    Snoozed,
     Important,
+    Scheduled,
     Sent,
     Drafts,
     All,
@@ -34,8 +37,11 @@ public sealed record MailFolderInfo(
     string DisplayName,
     int MessageCount,
     int UnreadCount = 0,
-    MailFolderKind Kind = MailFolderKind.Label)
+    MailFolderKind Kind = MailFolderKind.Label,
+    char Separator = '/')
 {
+    public bool IsSystem => Kind != MailFolderKind.Label;
+
     private static readonly Dictionary<MailFolderKind, Geometry> Icons = new();
 
     public bool HasUnread => UnreadCount > 0;
@@ -67,19 +73,66 @@ public sealed record MailFolderInfo(
         MailFolderKind.Drafts => "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
         MailFolderKind.All => "M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 12H4V8h16v10z",
         MailFolderKind.Junk => "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z",
+        MailFolderKind.Snoozed => "M11.99 2A10 10 0 1 0 12 22a10 10 0 0 0-.01-20zM12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
+        MailFolderKind.Scheduled => "M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11zm-7-9h5v5h-5z",
         MailFolderKind.Trash => "M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
         _ => "M17.63 5.84A2 2 0 0 0 16 5L5 5.01A2 2 0 0 0 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z"
     };
 }
 
-public sealed record MailMessageSummary(
-    UniqueId Id,
-    string Subject,
-    string From,
-    DateTimeOffset Date,
-    string Preview,
-    bool IsUnread)
+public sealed class MailMessageSummary(
+    UniqueId id,
+    string subject,
+    string from,
+    DateTimeOffset date,
+    string preview,
+    bool isUnread,
+    string? messageId = null) : INotifyPropertyChanged
 {
+    private bool _isUnread = isUnread;
+    private string? _note;
+
+    /// <summary>RFC 5322 Message-ID: stable across Gmail label moves (UIDs are not).</summary>
+    public string? MessageId { get; } = messageId;
+
+    /// <summary>Extra line shown in the list (e.g. "Posticipato fino a…", "Invio programmato…").</summary>
+    public string? Note
+    {
+        get => _note;
+        set
+        {
+            _note = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Note)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasNote)));
+        }
+    }
+
+    public bool HasNote => !string.IsNullOrEmpty(_note);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public UniqueId Id { get; } = id;
+    public string Subject { get; } = subject;
+    public string From { get; } = from;
+    public DateTimeOffset Date { get; } = date;
+    public string Preview { get; } = preview;
+
+    public bool IsUnread
+    {
+        get => _isUnread;
+        set
+        {
+            if (_isUnread == value)
+            {
+                return;
+            }
+
+            _isUnread = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsUnread)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TitleWeight)));
+        }
+    }
+
     public string SenderName
     {
         get

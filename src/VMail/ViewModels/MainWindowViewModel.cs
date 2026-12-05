@@ -5,13 +5,16 @@ using VMail.Services;
 
 namespace VMail.ViewModels;
 
-public sealed class MainWindowViewModel : ObservableObject
+public sealed partial class MainWindowViewModel : ObservableObject
 {
     public const string AppPasswordsUrl = "https://myaccount.google.com/apppasswords";
+    public const string ScheduledFolderId = "vmail:scheduled";
 
     private readonly ISettingsStore _settingsStore;
     private readonly ICredentialStore _credentialStore;
     private readonly IMailService _mailService;
+    private readonly IAppStateStore _stateStore;
+    private readonly AppState _state;
 
     private AccountSettings? _account;
     private string? _password;
@@ -24,7 +27,10 @@ public sealed class MainWindowViewModel : ObservableObject
     private bool _rememberPassword = true;
     private string _loginError = string.Empty;
     private MailFolderInfo? _selectedFolder;
+    private MailFolderInfo? _selectedSystemFolder;
+    private FolderNode? _selectedLabelNode;
     private MailMessageSummary? _selectedMessage;
+    private IReadOnlyList<MailMessageSummary> _selectedMessages = [];
     private MailMessageContent? _currentMessage;
     private string _displayName = string.Empty;
     private string _emailAddress = string.Empty;
@@ -36,15 +42,19 @@ public sealed class MainWindowViewModel : ObservableObject
     private List<MailMessageSummary> _allMessages = [];
     private int _listVersion;
     private int _messageVersion;
+    private bool _suppressFolderLoad;
 
     public MainWindowViewModel(
         ISettingsStore settingsStore,
         ICredentialStore credentialStore,
-        IMailService mailService)
+        IMailService mailService,
+        IAppStateStore? stateStore = null)
     {
         _settingsStore = settingsStore;
         _credentialStore = credentialStore;
         _mailService = mailService;
+        _stateStore = stateStore ?? new AppStateStore();
+        _state = _stateStore.Load();
 
         ConnectCommand = new AsyncRelayCommand(ConnectAsync, () => !IsBusy);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy && IsConnected);
@@ -55,10 +65,22 @@ public sealed class MainWindowViewModel : ObservableObject
         CloseSettingsCommand = new AsyncRelayCommand(CloseSettingsAsync, () => IsConnected);
         LogoutCommand = new AsyncRelayCommand(LogoutAsync, () => !IsBusy && _account is not null);
         OpenAppPasswordsCommand = new AsyncRelayCommand(OpenAppPasswordsAsync);
-        ReplyCommand = new AsyncRelayCommand(ReplyAsync, () => IsConnected && _currentMessage is not null);
+        ReplyCommand = new AsyncRelayCommand(ReplyAsync, () => IsConnected && _currentMessage is not null && !IsScheduledView);
+
+        InitializeActions();
+        InitializeLabels();
+        InitializeScheduling();
     }
 
-    public ObservableCollection<MailFolderInfo> Folders { get; } = [];
+    /// <summary>Gmail system folders (Inbox, Sent…) plus the local "Scheduled" view.</summary>
+    public ObservableCollection<MailFolderInfo> SystemFolders { get; } = [];
+
+    /// <summary>User labels as a collapsible tree.</summary>
+    public ObservableCollection<FolderNode> LabelTree { get; } = [];
+
+    /// <summary>All real IMAP folders, flat.</summary>
+    public List<MailFolderInfo> Folders { get; } = [];
+
     public ObservableCollection<MailMessageSummary> Messages { get; } = [];
 
     public AsyncRelayCommand ConnectCommand { get; }
@@ -163,7 +185,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 RaisePropertyChanged(nameof(HasMessage));
                 RaisePropertyChanged(nameof(CurrentDate));
                 RaisePropertyChanged(nameof(CurrentSenderInitial));
-                ReplyCommand.RaiseCanExecuteChanged();
+                NotifyCommands();
             }
         }
     }
@@ -174,22 +196,79 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public string ListTitle => SelectedFolder?.DisplayName ?? "Messaggi";
     public string ListSubtitle => _allMessages.Count == 0
-        ? AccountLabel
-        : $"{_allMessages.Count} messaggi · {_allMessages.Count(m => m.IsUnread)} non letti";
+        ? (IsScheduledView ? "Nessun invio programmato" : AccountLabel)
+        : IsScheduledView
+            ? $"{_allMessages.Count} messaggi in attesa di invio"
+            : $"{_allMessages.Count} messaggi · {_allMessages.Count(m => m.IsUnread)} non letti";
+
+    public bool IsScheduledView => SelectedFolder?.Kind == MailFolderKind.Scheduled;
+    public bool IsMailView => !IsScheduledView;
 
     public MailFolderInfo? SelectedFolder
     {
         get => _selectedFolder;
-        set
+        private set
         {
             if (SetProperty(ref _selectedFolder, value))
             {
                 RaisePropertyChanged(nameof(ListTitle));
-                if (value is not null && IsConnected)
+                RaisePropertyChanged(nameof(IsScheduledView));
+                RaisePropertyChanged(nameof(IsMailView));
+                NotifyCommands();
+                if (value is not null && IsConnected && !_suppressFolderLoad)
                 {
                     _ = LoadMessagesAsync(value);
                 }
             }
+        }
+    }
+
+    /// <summary>Selection in the "Cartelle" list.</summary>
+    public MailFolderInfo? SelectedSystemFolder
+    {
+        get => _selectedSystemFolder;
+        set
+        {
+            if (!SetProperty(ref _selectedSystemFolder, value) || value is null)
+            {
+                return;
+            }
+
+            if (_selectedLabelNode is not null)
+            {
+                _selectedLabelNode = null;
+                RaisePropertyChanged(nameof(SelectedLabelNode));
+            }
+
+            SelectedFolder = value;
+        }
+    }
+
+    /// <summary>Selection in the "Etichette" tree.</summary>
+    public FolderNode? SelectedLabelNode
+    {
+        get => _selectedLabelNode;
+        set
+        {
+            if (!SetProperty(ref _selectedLabelNode, value) || value is null)
+            {
+                return;
+            }
+
+            if (value.Folder is null)
+            {
+                // A pure group (its parent label does not exist on Gmail): just open/close it.
+                value.IsExpanded = !value.IsExpanded;
+                return;
+            }
+
+            if (_selectedSystemFolder is not null)
+            {
+                _selectedSystemFolder = null;
+                RaisePropertyChanged(nameof(SelectedSystemFolder));
+            }
+
+            SelectedFolder = value.Folder;
         }
     }
 
@@ -198,12 +277,33 @@ public sealed class MainWindowViewModel : ObservableObject
         get => _selectedMessage;
         set
         {
-            if (SetProperty(ref _selectedMessage, value) && value is not null && IsConnected)
+            if (SetProperty(ref _selectedMessage, value))
             {
-                _ = LoadMessageAsync(value);
+                NotifyCommands();
+                if (value is not null && IsConnected)
+                {
+                    _ = LoadMessageAsync(value);
+                }
             }
         }
     }
+
+    /// <summary>Multiple selection from the message list (Ctrl/Shift + click).</summary>
+    public void SetSelectedMessages(IEnumerable<MailMessageSummary> messages)
+    {
+        _selectedMessages = messages.ToList();
+        RaisePropertyChanged(nameof(SelectionLabel));
+        RaisePropertyChanged(nameof(HasMultipleSelection));
+        NotifyCommands();
+    }
+
+    private IReadOnlyList<MailMessageSummary> ActionTargets =>
+        _selectedMessages.Count > 0 ? _selectedMessages
+        : _selectedMessage is not null ? [_selectedMessage]
+        : [];
+
+    public bool HasMultipleSelection => _selectedMessages.Count > 1;
+    public string SelectionLabel => $"{_selectedMessages.Count} messaggi selezionati";
 
     /// <summary>Loads the saved account and, if KWallet holds the password, signs in automatically.</summary>
     public async Task InitializeAsync()
@@ -241,7 +341,10 @@ public sealed class MainWindowViewModel : ObservableObject
             }
 
             IsSettingsOpen = false;
-            await SignInAsync(account, saved, persist: false);
+            if (await SignInAsync(account, saved, persist: false))
+            {
+                await ProcessDueItemsAsync();
+            }
         }
         catch (Exception exception)
         {
@@ -271,6 +374,7 @@ public sealed class MainWindowViewModel : ObservableObject
         if (await SignInAsync(account, password, persist: true))
         {
             Password = string.Empty;
+            await ProcessDueItemsAsync();
         }
     }
 
@@ -293,7 +397,7 @@ public sealed class MainWindowViewModel : ObservableObject
             }
 
             IsSettingsOpen = false;
-            await LoadFoldersAsync(selectFullName: null);
+            await LoadFoldersAsync(selectFullName: null, reloadMessages: true);
             return true;
         }
         catch (MailKit.Security.AuthenticationException exception)
@@ -360,7 +464,11 @@ public sealed class MainWindowViewModel : ObservableObject
         }
     }
 
-    private async Task LoadFoldersAsync(string? selectFullName)
+    /// <summary>
+    /// Reloads folders and counters, rebuilding the label tree while keeping expanded groups and
+    /// the current selection.
+    /// </summary>
+    private async Task LoadFoldersAsync(string? selectFullName, bool reloadMessages)
     {
         if (!TryGetConnection(out var account, out var password))
         {
@@ -368,29 +476,95 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         var folders = await _mailService.GetFoldersAsync(account, password);
-        Folders.Clear();
-        foreach (var folder in folders)
-        {
-            Folders.Add(folder);
-        }
+        selectFullName ??= SelectedFolder?.FullName;
 
-        var target = Folders.FirstOrDefault(f => f.FullName == selectFullName)
-                     ?? Folders.FirstOrDefault(f => f.Kind == MailFolderKind.Inbox)
-                     ?? Folders.FirstOrDefault();
-
-        if (ReferenceEquals(target, _selectedFolder) || target is null)
+        _suppressFolderLoad = true;
+        try
         {
-            if (target is not null)
+            Folders.Clear();
+            Folders.AddRange(folders);
+
+            SystemFolders.Clear();
+            foreach (var folder in folders.Where(f => f.IsSystem))
             {
-                await LoadMessagesAsync(target);
+                SystemFolders.Add(folder);
             }
 
-            return;
+            SystemFolders.Add(BuildScheduledFolder());
+            var insertAt = SystemFolders.ToList().FindIndex(f => f.Kind > MailFolderKind.Scheduled);
+            if (insertAt >= 0)
+            {
+                var scheduled = SystemFolders[^1];
+                SystemFolders.RemoveAt(SystemFolders.Count - 1);
+                SystemFolders.Insert(insertAt, scheduled);
+            }
+
+            LabelTree.Clear();
+            var expanded = new HashSet<string>(_state.ExpandedFolders, StringComparer.Ordinal);
+            foreach (var root in FolderNode.BuildTree(folders.Where(f => !f.IsSystem), expanded, OnNodeExpandedChanged))
+            {
+                LabelTree.Add(root);
+            }
+
+            _selectedSystemFolder = null;
+            _selectedLabelNode = null;
+
+            var target = SystemFolders.FirstOrDefault(f => f.FullName == selectFullName);
+            FolderNode? targetNode = null;
+            if (target is null && selectFullName is not null)
+            {
+                targetNode = LabelTree.SelectMany(n => n.SelfAndDescendants())
+                    .FirstOrDefault(n => n.Folder?.FullName == selectFullName);
+                target = targetNode?.Folder;
+            }
+
+            target ??= SystemFolders.FirstOrDefault(f => f.Kind == MailFolderKind.Inbox) ?? SystemFolders.FirstOrDefault();
+            if (targetNode is not null)
+            {
+                _selectedLabelNode = targetNode;
+            }
+            else
+            {
+                _selectedSystemFolder = target;
+            }
+
+            RaisePropertyChanged(nameof(SelectedSystemFolder));
+            RaisePropertyChanged(nameof(SelectedLabelNode));
+            _selectedFolder = null;
+            SelectedFolder = target;
+        }
+        finally
+        {
+            _suppressFolderLoad = false;
         }
 
-        // Setting the property triggers the message load.
-        _selectedFolder = null;
-        SelectedFolder = target;
+        if (reloadMessages && SelectedFolder is { } selected)
+        {
+            await LoadMessagesAsync(selected);
+        }
+    }
+
+    private void OnNodeExpandedChanged(FolderNode node)
+    {
+        _state.ExpandedFolders.Remove(node.Path);
+        if (node.IsExpanded)
+        {
+            _state.ExpandedFolders.Add(node.Path);
+        }
+
+        SaveState();
+    }
+
+    private void SaveState()
+    {
+        try
+        {
+            _stateStore.Save(_state);
+        }
+        catch (Exception exception)
+        {
+            Status = $"Impossibile salvare lo stato locale: {exception.Message}";
+        }
     }
 
     private async Task RefreshAsync()
@@ -399,7 +573,7 @@ public sealed class MainWindowViewModel : ObservableObject
         try
         {
             Status = "Aggiornamento…";
-            await LoadFoldersAsync(SelectedFolder?.FullName);
+            await LoadFoldersAsync(SelectedFolder?.FullName, reloadMessages: true);
         }
         catch (Exception exception)
         {
@@ -411,8 +585,28 @@ public sealed class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>Updates counters after an action without reloading the message list.</summary>
+    private async Task RefreshCountersAsync()
+    {
+        try
+        {
+            await LoadFoldersAsync(SelectedFolder?.FullName, reloadMessages: false);
+        }
+        catch (Exception exception)
+        {
+            Status = $"Impossibile aggiornare i contatori: {exception.Message}";
+        }
+    }
+
     private async Task LoadMessagesAsync(MailFolderInfo folder)
     {
+        if (folder.Kind == MailFolderKind.Scheduled)
+        {
+            ++_listVersion;
+            ShowScheduledMessages();
+            return;
+        }
+
         if (!TryGetConnection(out var account, out var password))
         {
             return;
@@ -429,6 +623,15 @@ public sealed class MainWindowViewModel : ObservableObject
                 return;
             }
 
+            if (folder.Kind == MailFolderKind.Snoozed)
+            {
+                foreach (var message in messages)
+                {
+                    var snooze = _state.Snoozed.FirstOrDefault(s => s.MessageId == message.MessageId);
+                    message.Note = snooze is null ? null : "Torna in arrivo " + FormatWhen(snooze.Until);
+                }
+            }
+
             _allMessages = [.. messages];
             FilterMessages();
             RaisePropertyChanged(nameof(ListSubtitle));
@@ -440,6 +643,7 @@ public sealed class MainWindowViewModel : ObservableObject
             }
             else
             {
+                SelectedMessage = null;
                 CurrentMessage = null;
             }
         }
@@ -461,6 +665,12 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private async Task LoadMessageAsync(MailMessageSummary summary)
     {
+        if (IsScheduledView)
+        {
+            ShowScheduledMessage(summary);
+            return;
+        }
+
         if (SelectedFolder is not { } folder || !TryGetConnection(out var account, out var password))
         {
             return;
@@ -474,6 +684,14 @@ public sealed class MainWindowViewModel : ObservableObject
             if (version == _messageVersion)
             {
                 CurrentMessage = message;
+            }
+
+            if (summary.IsUnread)
+            {
+                // Like Gmail: opening a message marks it as read.
+                summary.IsUnread = false;
+                RaisePropertyChanged(nameof(ListSubtitle));
+                await _mailService.SetSeenAsync(account, password, folder.FullName, [summary.Id], true);
             }
         }
         catch (Exception exception)
@@ -552,6 +770,8 @@ public sealed class MainWindowViewModel : ObservableObject
             await _mailService.DisconnectAsync();
             _password = null;
             Folders.Clear();
+            SystemFolders.Clear();
+            LabelTree.Clear();
             Messages.Clear();
             _allMessages = [];
             _selectedFolder = null;
@@ -673,5 +893,7 @@ public sealed class MainWindowViewModel : ObservableObject
         CloseSettingsCommand.RaiseCanExecuteChanged();
         LogoutCommand.RaiseCanExecuteChanged();
         ReplyCommand.RaiseCanExecuteChanged();
+        NotifyActionCommands();
+        NotifySchedulingCommands();
     }
 }

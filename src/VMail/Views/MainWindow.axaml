@@ -38,6 +38,107 @@
       <Setter Property="Background" Value="{DynamicResource VSelectedBrush}" />
     </Style>
 
+    <Style Selector="TreeView.labels TreeViewItem">
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TreeView.labels TreeViewItem /template/ Border#PART_LayoutRoot">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="TreeView.labels TreeViewItem:pointerover /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource VHoverBrush}" />
+    </Style>
+    <Style Selector="TreeView.labels TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource VSelectedBrush}" />
+    </Style>
+
+    <Style Selector="Button.section">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.section:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource VHoverBrush}" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource VSubtleTextBrush}" />
+    </Style>
+    <Style Selector="PathIcon.chevron">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Foreground" Value="{DynamicResource VSubtleTextBrush}" />
+    </Style>
+    <Style Selector="Button.mini">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="5" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource VSubtleTextBrush}" />
+    </Style>
+    <Style Selector="Button.mini:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource VHoverBrush}" />
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Foreground" Value="{DynamicResource VTextBrush}" />
+    </Style>
+    <Style Selector="Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource VHoverBrush}" />
+    </Style>
+    <Style Selector="Button.tool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.mini:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource VErrorBrush}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16,9" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E85D6A" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="Background" Value="{DynamicResource VBadgeBrush}" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="7,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.badge">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource VAccentBrush}" />
+    </Style>
+    <Style Selector="Border.dialog">
+      <Setter Property="Width" Value="460" />
+      <Setter Property="Background" Value="{DynamicResource VCardBrush}" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="26,22" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="BoxShadow" Value="0 16 48 0 #44000000" />
+    </Style>
+
     <Style Selector="TextBlock.h1">
       <Setter Property="FontSize" Value="22" />
       <Setter Property="FontWeight" Value="Bold" />
@@ -125,8 +226,8 @@
 
       <!-- Barra laterale -->
       <Border Grid.Column="0" Background="{DynamicResource VSidebarBrush}">
-        <DockPanel Margin="12,14,12,12">
-          <Button DockPanel.Dock="Top" Classes="accent" HorizontalAlignment="Stretch"
+        <DockPanel Margin="12,14,6,12">
+          <Button DockPanel.Dock="Top" Classes="accent" HorizontalAlignment="Stretch" Margin="0,0,6,0"
                   HorizontalContentAlignment="Center" Command="{Binding OpenComposeCommand}" Padding="16,11">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Foreground="White" Width="16" Height="16"
@@ -134,27 +235,87 @@
               <TextBlock Text="Scrivi" Foreground="White" />
             </StackPanel>
           </Button>
-          <TextBlock DockPanel.Dock="Top" Margin="10,22,10,6" Text="CARTELLE" FontSize="11"
-                     FontWeight="SemiBold" LetterSpacing="1" Classes="subtle" />
-          <ListBox Classes="folders" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}"
-                   Background="Transparent" BorderThickness="0">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="models:MailFolderInfo">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                  <PathIcon Data="{Binding Icon}" Width="16" Height="16"
-                            Foreground="{DynamicResource VSubtleTextBrush}" />
-                  <TextBlock Grid.Column="1" Margin="12,0,6,0" Text="{Binding DisplayName}"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                             Foreground="{DynamicResource VTextBrush}" />
-                  <Border Grid.Column="2" IsVisible="{Binding HasUnread}" Background="{DynamicResource VBadgeBrush}"
-                          CornerRadius="9" Padding="7,1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding UnreadCount}" FontSize="11" FontWeight="SemiBold"
-                               Foreground="{DynamicResource VAccentBrush}" />
-                  </Border>
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+          <ScrollViewer Margin="0,14,0,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,6,0">
+              <!-- Sezione Cartelle (richiudibile) -->
+              <Button Classes="section" Command="{Binding ToggleFoldersSectionCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <PathIcon Classes="chevron" Data="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" IsVisible="{Binding IsFoldersSectionExpanded}" />
+                  <PathIcon Classes="chevron" Data="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z" IsVisible="{Binding !IsFoldersSectionExpanded}" />
+                  <TextBlock Text="CARTELLE" Classes="section" />
+                </StackPanel>
+              </Button>
+              <ListBox Classes="folders" ItemsSource="{Binding SystemFolders}" SelectedItem="{Binding SelectedSystemFolder}"
+                       IsVisible="{Binding IsFoldersSectionExpanded}" Background="Transparent" BorderThickness="0"
+                       ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:MailFolderInfo">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <PathIcon Data="{Binding Icon}" Width="16" Height="16"
+                                Foreground="{DynamicResource VSubtleTextBrush}" />
+                      <TextBlock Grid.Column="1" Margin="12,0,6,0" Text="{Binding DisplayName}"
+                                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                 Foreground="{DynamicResource VTextBrush}" />
+                      <Border Grid.Column="2" IsVisible="{Binding HasUnread}" Classes="badge">
+                        <TextBlock Text="{Binding UnreadCount}" Classes="badge" />
+                      </Border>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <!-- Sezione Etichette (albero con gruppi e sottogruppi richiudibili) -->
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,14,0,0">
+                <Button Classes="section" Command="{Binding ToggleLabelsSectionCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <PathIcon Classes="chevron" Data="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" IsVisible="{Binding IsLabelsSectionExpanded}" />
+                    <PathIcon Classes="chevron" Data="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z" IsVisible="{Binding !IsLabelsSectionExpanded}" />
+                    <TextBlock Text="ETICHETTE" Classes="section" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="1" Classes="mini" Command="{Binding ExpandAllLabelsCommand}" ToolTip.Tip="Espandi tutti i gruppi">
+                  <PathIcon Width="14" Height="14" Data="M12 5.83 15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z" />
+                </Button>
+                <Button Grid.Column="2" Classes="mini" Command="{Binding CollapseAllLabelsCommand}" ToolTip.Tip="Chiudi tutti i gruppi">
+                  <PathIcon Width="14" Height="14" Data="M7.41 18.59 8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
+                </Button>
+                <Button Grid.Column="3" Classes="mini" Command="{Binding NewLabelCommand}" ToolTip.Tip="Nuova etichetta">
+                  <PathIcon Width="14" Height="14" Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+                </Button>
+              </Grid>
+              <TreeView x:Name="LabelTreeView" Classes="labels" ItemsSource="{Binding LabelTree}"
+                        SelectedItem="{Binding SelectedLabelNode}" IsVisible="{Binding IsLabelsSectionExpanded}"
+                        Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                <TreeView.Styles>
+                  <Style Selector="TreeViewItem" x:DataType="vm:FolderNode">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                  </Style>
+                </TreeView.Styles>
+                <TreeView.ItemTemplate>
+                  <TreeDataTemplate x:DataType="vm:FolderNode" ItemsSource="{Binding Children}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+                      <Grid.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Nuova sotto-etichetta…" Click="OnNewSubLabel" IsEnabled="{Binding IsSelectable}" />
+                          <MenuItem Header="Rinomina o sposta…" Click="OnRenameLabel" IsEnabled="{Binding IsSelectable}" />
+                          <Separator />
+                          <MenuItem Header="Elimina etichetta…" Click="OnDeleteLabel" IsEnabled="{Binding IsSelectable}" />
+                        </ContextMenu>
+                      </Grid.ContextMenu>
+                      <PathIcon Data="{Binding Icon}" Width="15" Height="15"
+                                Foreground="{DynamicResource VSubtleTextBrush}" />
+                      <TextBlock Grid.Column="1" Margin="10,0,6,0" Text="{Binding Name}" FontWeight="{Binding NameWeight}"
+                                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                 Foreground="{DynamicResource VTextBrush}" />
+                      <Border Grid.Column="2" IsVisible="{Binding HasBadge}" Classes="badge">
+                        <TextBlock Text="{Binding BadgeCount}" Classes="badge" />
+                      </Border>
+                    </Grid>
+                  </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+              </TreeView>
+            </StackPanel>
+          </ScrollViewer>
         </DockPanel>
       </Border>
 
@@ -163,13 +324,79 @@
       <!-- Elenco messaggi -->
       <Border Grid.Column="2" Background="{DynamicResource VCardBrush}">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Margin="20,16,20,10" Spacing="2">
+          <StackPanel DockPanel.Dock="Top" Margin="20,16,20,6" Spacing="2">
             <TextBlock Text="{Binding ListTitle}" Classes="h1" />
             <TextBlock Text="{Binding ListSubtitle}" FontSize="12" Classes="subtle" />
           </StackPanel>
-          <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource VBorderBrush}" Margin="0,4,0,4" />
-          <ListBox Classes="messages" ItemsSource="{Binding Messages}" SelectedItem="{Binding SelectedMessage}"
+
+          <!-- Azioni sui messaggi -->
+          <Grid DockPanel.Dock="Top" Margin="12,0,12,4" ColumnDefinitions="Auto,*">
+            <StackPanel Orientation="Horizontal" Spacing="0" IsVisible="{Binding IsMailView}">
+              <Button Classes="tool" Command="{Binding ArchiveCommand}" ToolTip.Tip="Archivia (E)">
+                <PathIcon Data="M20.54 5.23 19.15 3.55A1.45 1.45 0 0 0 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23A1.99 1.99 0 0 0 3 6.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5 6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z" />
+              </Button>
+              <Button Classes="tool" Command="{Binding DeleteCommand}" ToolTip.Tip="Elimina (Canc)">
+                <PathIcon Data="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+              </Button>
+              <Button Classes="tool" ToolTip.Tip="Posticipa" IsVisible="{Binding !IsSnoozedView}"
+                      IsEnabled="{Binding HasActionTargets}">
+                <PathIcon Data="M11.99 2A10 10 0 1 0 12 22a10 10 0 0 0-.01-20zM12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                    <MenuItem Header="Posticipa fino a…" IsEnabled="False" FontWeight="SemiBold" />
+                    <MenuItem Header="{Binding SnoozeLaterLabel}" Command="{Binding SnoozeCommand}" CommandParameter="later" />
+                    <MenuItem Header="{Binding SnoozeTomorrowLabel}" Command="{Binding SnoozeCommand}" CommandParameter="tomorrow" />
+                    <MenuItem Header="{Binding SnoozeWeekendLabel}" Command="{Binding SnoozeCommand}" CommandParameter="weekend" />
+                    <MenuItem Header="{Binding SnoozeNextWeekLabel}" Command="{Binding SnoozeCommand}" CommandParameter="nextweek" />
+                    <Separator />
+                    <MenuItem Header="Scegli data e ora…" Command="{Binding SnoozeCommand}" CommandParameter="custom" />
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+              <Button Classes="tool" Command="{Binding UnsnoozeNowCommand}" IsVisible="{Binding IsSnoozedView}"
+                      ToolTip.Tip="Annulla posticipo: riporta subito in arrivo">
+                <PathIcon Data="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z" />
+              </Button>
+              <Button x:Name="MoveButton" Classes="tool" ToolTip.Tip="Sposta in…" IsEnabled="{Binding HasActionTargets}">
+                <PathIcon Data="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm-6 12v-3h-4v-4h4V8l5 5-5 5z" />
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OnMoveMenuOpening" />
+                </Button.Flyout>
+              </Button>
+              <Border Width="1" Height="20" Margin="6,0" Background="{DynamicResource VBorderBrush}" />
+              <Button Classes="tool" Command="{Binding MarkReadCommand}" ToolTip.Tip="Segna come letto">
+                <PathIcon Data="M21.99 8c0-.72-.37-1.35-.94-1.7L12 1 2.95 6.3C2.38 6.65 2 7.28 2 8v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2l-.01-10zM12 13 3.74 7.84 12 3l8.26 4.84L12 13z" />
+              </Button>
+              <Button Classes="tool" Command="{Binding MarkUnreadCommand}" ToolTip.Tip="Segna come non letto">
+                <PathIcon Data="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
+              </Button>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="0" IsVisible="{Binding IsScheduledView}">
+              <Button Classes="tool" Command="{Binding EditScheduledCommand}" ToolTip.Tip="Modifica (annulla la programmazione)">
+                <PathIcon Data="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+              </Button>
+              <Button Classes="tool" Command="{Binding SendScheduledNowCommand}" ToolTip.Tip="Invia subito">
+                <PathIcon Data="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
+              </Button>
+              <Button Classes="tool" Command="{Binding DeleteCommand}" ToolTip.Tip="Annulla invio programmato">
+                <PathIcon Data="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z" />
+              </Button>
+            </StackPanel>
+
+            <TextBlock Grid.Column="1" Text="{Binding SelectionLabel}" IsVisible="{Binding HasMultipleSelection}"
+                       FontSize="12" Classes="subtle" VerticalAlignment="Center" HorizontalAlignment="Right" />
+          </Grid>
+
+          <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource VBorderBrush}" Margin="0,0,0,4" />
+          <ListBox x:Name="MessageList" Classes="messages" ItemsSource="{Binding Messages}"
+                   SelectedItem="{Binding SelectedMessage}" SelectionMode="Multiple"
+                   SelectionChanged="OnMessageSelectionChanged"
                    Background="Transparent" BorderThickness="0">
+            <ListBox.KeyBindings>
+              <KeyBinding Gesture="Delete" Command="{Binding DeleteCommand}" />
+              <KeyBinding Gesture="E" Command="{Binding ArchiveCommand}" />
+            </ListBox.KeyBindings>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="models:MailMessageSummary">
                 <Grid ColumnDefinitions="Auto,*">
@@ -178,7 +405,7 @@
                     <TextBlock Text="{Binding SenderInitial}" Foreground="White" FontWeight="SemiBold"
                                FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
-                  <Grid Grid.Column="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                  <Grid Grid.Column="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
                     <TextBlock Text="{Binding SenderName}" FontWeight="{Binding TitleWeight}"
                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource VTextBrush}" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
@@ -192,6 +419,9 @@
                     <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Preview}" Margin="0,3,0,0"
                                MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                FontSize="12" Classes="subtle" />
+                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                               Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource VWarningBrush}" />
                   </Grid>
                 </Grid>
               </DataTemplate>
@@ -219,7 +449,7 @@
                 <SelectableTextBlock Text="{Binding CurrentMessage.Subject, FallbackValue=''}" FontSize="22"
                                      FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource VTextBrush}" />
                 <Button Grid.Column="1" Classes="flat" Margin="12,0,0,0" VerticalAlignment="Top"
-                        Command="{Binding ReplyCommand}" ToolTip.Tip="Rispondi">
+                        Command="{Binding ReplyCommand}" ToolTip.Tip="Rispondi" IsVisible="{Binding IsMailView}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Width="16" Height="16" Data="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
                     <TextBlock Text="Rispondi" />
@@ -286,6 +516,22 @@
                    VerticalContentAlignment="Top" />
           <StackPanel Grid.Row="4" Margin="20,0,20,18" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="flat" Content="Annulla" Command="{Binding CancelComposeCommand}" />
+            <Button Classes="flat" ToolTip.Tip="Programma l'invio">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Width="16" Height="16" Data="M11.99 2A10 10 0 1 0 12 22a10 10 0 0 0-.01-20zM12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                <TextBlock Text="Programma invio" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="TopEdgeAlignedRight">
+                  <MenuItem Header="Programma l'invio per…" IsEnabled="False" FontWeight="SemiBold" />
+                  <MenuItem Header="{Binding ScheduleTomorrowMorningLabel}" Command="{Binding ScheduleSendCommand}" CommandParameter="tomorrow-morning" />
+                  <MenuItem Header="{Binding ScheduleTomorrowAfternoonLabel}" Command="{Binding ScheduleSendCommand}" CommandParameter="tomorrow-afternoon" />
+                  <MenuItem Header="{Binding ScheduleMondayLabel}" Command="{Binding ScheduleSendCommand}" CommandParameter="monday" />
+                  <Separator />
+                  <MenuItem Header="Scegli data e ora…" Command="{Binding ScheduleSendCommand}" CommandParameter="custom" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
             <Button Classes="accent" Command="{Binding SendCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Invia" Foreground="White" />
@@ -366,6 +612,76 @@
           </StackPanel>
         </Border>
       </ScrollViewer>
+    </Border>
+    <!-- ═════════ Etichetta: crea / rinomina / sposta ═════════ -->
+    <Border Grid.Row="0" Grid.RowSpan="4" IsVisible="{Binding IsLabelEditorOpen}" Background="{DynamicResource VOverlayBrush}">
+      <Border Classes="dialog">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding LabelEditorTitle}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource VTextBrush}" />
+          <StackPanel Spacing="6">
+            <TextBlock Text="Nome" FontSize="12" FontWeight="SemiBold" Classes="subtle" />
+            <TextBox x:Name="LabelNameBox" Classes="field" Text="{Binding LabelEditorName}" PlaceholderText="Es. Fatture" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Sotto-etichetta di" FontSize="12" FontWeight="SemiBold" Classes="subtle" />
+            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LabelParentOptions}"
+                      SelectedItem="{Binding LabelEditorParent}" MaxDropDownHeight="320">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabelParentOption">
+                  <TextBlock Text="{Binding Display}" xml:space="preserve" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="Le sotto-etichette appaiono raggruppate e si possono chiudere nella barra laterale."
+                       FontSize="11" Classes="subtle" TextWrapping="Wrap" />
+          </StackPanel>
+          <Border Background="{DynamicResource VErrorBgBrush}" CornerRadius="8" Padding="12,8" IsVisible="{Binding HasLabelEditorError}">
+            <TextBlock Text="{Binding LabelEditorError}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource VTextBrush}" />
+          </Border>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="flat" Content="Annulla" Command="{Binding CancelLabelEditorCommand}" />
+            <Button Classes="accent" Content="Salva" Command="{Binding SaveLabelCommand}" IsDefault="True" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ═════════ Data e ora personalizzate ═════════ -->
+    <Border Grid.Row="0" Grid.RowSpan="4" IsVisible="{Binding IsDateDialogOpen}" Background="{DynamicResource VOverlayBrush}">
+      <Border Classes="dialog">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding DateDialogTitle}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource VTextBrush}" />
+          <Grid ColumnDefinitions="*,12,Auto">
+            <CalendarDatePicker HorizontalAlignment="Stretch" SelectedDate="{Binding DateDialogDate}"
+                                SelectedDateFormat="Long" />
+            <TimePicker Grid.Column="2" SelectedTime="{Binding DateDialogTime}" ClockIdentifier="24HourClock" MinuteIncrement="5" />
+          </Grid>
+          <Border Background="{DynamicResource VErrorBgBrush}" CornerRadius="8" Padding="12,8" IsVisible="{Binding HasDateDialogError}">
+            <TextBlock Text="{Binding DateDialogError}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource VTextBrush}" />
+          </Border>
+          <TextBlock Text="VMail deve essere in esecuzione (anche solo nel vassoio di sistema) all'ora scelta; altrimenti agirà al prossimo avvio."
+                     FontSize="11" Classes="subtle" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="flat" Content="Annulla" Command="{Binding CancelDateCommand}" />
+            <Button Classes="accent" Content="Conferma" Command="{Binding ConfirmDateCommand}" IsDefault="True" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ═════════ Conferma ═════════ -->
+    <Border Grid.Row="0" Grid.RowSpan="4" IsVisible="{Binding IsConfirmOpen}" Background="{DynamicResource VOverlayBrush}">
+      <Border Classes="dialog">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding ConfirmTitle}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                     Foreground="{DynamicResource VTextBrush}" />
+          <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" Foreground="{DynamicResource VTextBrush}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="flat" Content="Annulla" Command="{Binding CancelConfirmCommand}" />
+            <Button Classes="danger" Content="{Binding ConfirmButton}" Command="{Binding ConfirmCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
     </Border>
   </Grid>
 </Window>

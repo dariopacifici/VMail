@@ -45,6 +45,7 @@
       <SolidColorBrush x:Key="VAccentBrush" Color="#1D99F3" />
       <SolidColorBrush x:Key="VAccentHoverBrush" Color="#3DAEE9" />
       <SolidColorBrush x:Key="VErrorBrush" Color="#DA4453" />
+      <SolidColorBrush x:Key="VWarningBrush" Color="#E67E22" />
     </ResourceDictionary>
   </Application.Resources>
 

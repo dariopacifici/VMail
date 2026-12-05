@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Net.Smtp;
+using MailKit.Search;
 using MailKit.Security;
 using MimeKit;
 using VMail.Models;
@@ -16,6 +17,7 @@ namespace VMail.Services;
 public sealed partial class MailService : IMailService, IAsyncDisposable
 {
     private const int TimeoutMs = 30_000;
+    public const string SnoozeFolderName = "Posticipati";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ImapClient? _imap;
@@ -64,7 +66,8 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
                     // Keep the folder, just without counters.
                 }
 
-                result.Add(new MailFolderInfo(folder.FullName, GetDisplayName(folder, kind), count, unread, kind));
+                result.Add(new MailFolderInfo(folder.FullName, GetDisplayName(folder, kind), count, unread, kind,
+                    folder.DirectorySeparator == '\0' ? '/' : folder.DirectorySeparator));
             }
 
             return result
@@ -110,7 +113,8 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
                     FormatSender(summary.Envelope?.From.Mailboxes.FirstOrDefault()),
                     summary.InternalDate ?? summary.Envelope?.Date ?? DateTimeOffset.MinValue,
                     (summary.PreviewText ?? string.Empty).Trim(),
-                    !summary.Flags.HasValue || !summary.Flags.Value.HasFlag(MessageFlags.Seen)))
+                    !summary.Flags.HasValue || !summary.Flags.Value.HasFlag(MessageFlags.Seen),
+                    summary.Envelope?.MessageId))
                 .OrderByDescending(m => m.Date)
                 .ToList();
         }, cancellationToken);
@@ -176,6 +180,152 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
         await client.SendAsync(message, cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
     }
+
+    public Task DeleteMessagesAsync(AccountSettings account, string password, string folderName,
+        IList<UniqueId> ids, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await OpenWritableAsync(client, folderName, ct);
+            var trash = GetSpecial(client, SpecialFolder.Trash);
+            if (trash is null || string.Equals(trash.FullName, folder.FullName, StringComparison.Ordinal))
+            {
+                // Already in the trash: delete permanently.
+                await folder.AddFlagsAsync(ids, MessageFlags.Deleted, true, ct);
+                await folder.ExpungeAsync(ids, ct);
+            }
+            else
+            {
+                await folder.MoveToAsync(ids, trash, ct);
+            }
+
+            return true;
+        }, cancellationToken);
+
+    public Task MoveMessagesAsync(AccountSettings account, string password, string folderName,
+        IList<UniqueId> ids, string destinationFolder, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await OpenWritableAsync(client, folderName, ct);
+            var destination = await client.GetFolderAsync(destinationFolder, ct);
+            await folder.MoveToAsync(ids, destination, ct);
+            return true;
+        }, cancellationToken);
+
+    public Task ArchiveMessagesAsync(AccountSettings account, string password, string folderName,
+        IList<UniqueId> ids, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await OpenWritableAsync(client, folderName, ct);
+            var all = GetSpecial(client, SpecialFolder.All)
+                      ?? throw new InvalidOperationException("Cartella «Tutti i messaggi» non trovata.");
+            if (!string.Equals(all.FullName, folder.FullName, StringComparison.Ordinal))
+            {
+                // On Gmail, moving to All Mail removes the current label (= archive).
+                await folder.MoveToAsync(ids, all, ct);
+            }
+
+            return true;
+        }, cancellationToken);
+
+    public Task SetSeenAsync(AccountSettings account, string password, string folderName,
+        IList<UniqueId> ids, bool seen, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await OpenWritableAsync(client, folderName, ct);
+            if (seen)
+            {
+                await folder.AddFlagsAsync(ids, MessageFlags.Seen, true, ct);
+            }
+            else
+            {
+                await folder.RemoveFlagsAsync(ids, MessageFlags.Seen, true, ct);
+            }
+
+            return true;
+        }, cancellationToken);
+
+    public Task CreateFolderAsync(AccountSettings account, string password, string? parentFullName,
+        string name, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var parent = string.IsNullOrEmpty(parentFullName)
+                ? client.GetFolder(client.PersonalNamespaces[0])
+                : await client.GetFolderAsync(parentFullName, ct);
+            await parent.CreateAsync(ValidateLabelName(name), true, ct);
+            return true;
+        }, cancellationToken);
+
+    public Task RenameFolderAsync(AccountSettings account, string password, string fullName,
+        string? newParentFullName, string newName, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await client.GetFolderAsync(fullName, ct);
+            var parent = string.IsNullOrEmpty(newParentFullName)
+                ? client.GetFolder(client.PersonalNamespaces[0])
+                : await client.GetFolderAsync(newParentFullName, ct);
+            if (folder.IsOpen)
+            {
+                await folder.CloseAsync(false, ct);
+            }
+
+            await folder.RenameAsync(parent, ValidateLabelName(newName), ct);
+            return true;
+        }, cancellationToken);
+
+    public Task DeleteFolderAsync(AccountSettings account, string password, string fullName,
+        CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await client.GetFolderAsync(fullName, ct);
+            if (folder.IsOpen)
+            {
+                await folder.CloseAsync(false, ct);
+            }
+
+            // On Gmail this removes the label only: the messages stay in "All Mail".
+            await folder.DeleteAsync(ct);
+            return true;
+        }, cancellationToken);
+
+    public Task SnoozeAsync(AccountSettings account, string password, string folderName,
+        IList<UniqueId> ids, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, password, async (client, ct) =>
+        {
+            var folder = await OpenWritableAsync(client, folderName, ct);
+            var snoozed = await GetOrCreateSnoozeFolderAsync(client, ct);
+            await folder.MoveToAsync(ids, snoozed, ct);
+            return true;
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<string>> UnsnoozeAsync(AccountSettings account, string password,
+        IReadOnlyCollection<string> messageIds, CancellationToken cancellationToken = default) =>
+        WithImapAsync<IReadOnlyList<string>>(account, password, async (client, ct) =>
+        {
+            var snoozed = await GetOrCreateSnoozeFolderAsync(client, ct);
+            await snoozed.OpenAsync(FolderAccess.ReadWrite, ct);
+            var woken = new List<string>();
+            var uids = new List<UniqueId>();
+
+            foreach (var messageId in messageIds)
+            {
+                var found = await snoozed.SearchAsync(SearchQuery.HeaderContains("Message-ID", messageId), ct);
+                if (found.Count > 0)
+                {
+                    uids.AddRange(found);
+                }
+
+                // Also forget ids that are no longer in the label (moved manually by the user).
+                woken.Add(messageId);
+            }
+
+            if (uids.Count > 0)
+            {
+                await snoozed.RemoveFlagsAsync(uids, MessageFlags.Seen, true, ct);
+                await snoozed.MoveToAsync(uids, client.Inbox, ct);
+            }
+
+            return woken;
+        }, cancellationToken);
 
     public async Task DisconnectAsync()
     {
@@ -297,12 +447,70 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
         }
     }
 
+    private static async Task<IMailFolder> OpenWritableAsync(ImapClient client, string folderName, CancellationToken ct)
+    {
+        var folder = await client.GetFolderAsync(folderName, ct);
+        if (!folder.IsOpen || folder.Access != FolderAccess.ReadWrite)
+        {
+            await folder.OpenAsync(FolderAccess.ReadWrite, ct);
+        }
+
+        return folder;
+    }
+
+    private static IMailFolder? GetSpecial(ImapClient client, SpecialFolder special)
+    {
+        try
+        {
+            return client.GetFolder(special);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<IMailFolder> GetOrCreateSnoozeFolderAsync(ImapClient client, CancellationToken ct)
+    {
+        try
+        {
+            return await client.GetFolderAsync(SnoozeFolderName, ct);
+        }
+        catch (FolderNotFoundException)
+        {
+            var root = client.GetFolder(client.PersonalNamespaces[0]);
+            return await root.CreateAsync(SnoozeFolderName, true, ct)
+                   ?? throw new InvalidOperationException("Impossibile creare l'etichetta «Posticipati».");
+        }
+    }
+
+    private static string ValidateLabelName(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0)
+        {
+            throw new ArgumentException("Il nome dell'etichetta non può essere vuoto.");
+        }
+
+        if (name.Contains('/'))
+        {
+            throw new ArgumentException("Usa «Sotto-etichetta di» invece del carattere «/» nel nome.");
+        }
+
+        return name;
+    }
+
     private static bool IsConnectionLost(Exception exception) =>
         exception is ServiceNotConnectedException or IOException or ImapProtocolException ||
         exception is System.Net.Sockets.SocketException;
 
     private static MailFolderKind GetKind(ImapClient client, IMailFolder folder)
     {
+        if (string.Equals(folder.FullName, SnoozeFolderName, StringComparison.Ordinal))
+        {
+            return MailFolderKind.Snoozed;
+        }
+
         if (folder == client.Inbox || string.Equals(folder.FullName, "INBOX", StringComparison.OrdinalIgnoreCase))
         {
             return MailFolderKind.Inbox;
@@ -329,6 +537,7 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
         MailFolderKind.All => "Tutti i messaggi",
         MailFolderKind.Junk => "Spam",
         MailFolderKind.Trash => "Cestino",
+        MailFolderKind.Snoozed => "Posticipati",
         _ => folder.FullName.StartsWith("[Gmail]", StringComparison.Ordinal) ? folder.Name : folder.FullName.Replace(folder.DirectorySeparator, '/')
     };
 

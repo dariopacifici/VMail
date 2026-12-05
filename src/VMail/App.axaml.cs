@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using VMail.Services;
 using VMail.ViewModels;
 using VMail.Views;
@@ -12,13 +14,24 @@ public sealed class App : Application
 {
     private static readonly TimeSpan MinimumSplashTime = TimeSpan.FromSeconds(2.2);
 
+    private IClassicDesktopStyleApplicationLifetime? _desktop;
+    private MainWindow? _window;
+    private MainWindowViewModel? _viewModel;
+    private bool _trayAvailable;
+    private bool _quitting;
+    private bool _trayHintShown;
+
+    /// <summary>Single-instance guard created in Program.Main.</summary>
+    public static SingleInstance? Instance { get; set; }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Keep the app alive while the splash is the only window.
+            _desktop = desktop;
+            // Keep running while only the splash, or only the tray icon, is visible.
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             var splash = new SplashWindow();
             splash.Show();
@@ -28,16 +41,18 @@ public sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash)
+    private async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash)
     {
         var started = DateTime.UtcNow;
 
         splash.SetStatus("Connessione a KDE Wallet…");
         ICredentialStore credentialStore =
             (ICredentialStore?)await KWalletCredentialStore.TryCreateAsync() ?? new SessionCredentialStore();
+        _trayAvailable = await TraySupport.IsAvailableAsync();
 
         var mailService = new MailService();
-        var viewModel = new MainWindowViewModel(new SettingsStore(), credentialStore, mailService);
+        _viewModel = new MainWindowViewModel(new SettingsStore(), credentialStore, mailService);
+        _viewModel.NotificationRequested += DesktopNotifier.Show;
 
         splash.SetStatus("Caricamento impostazioni…");
         var remaining = MinimumSplashTime - (DateTime.UtcNow - started);
@@ -46,19 +61,116 @@ public sealed class App : Application
             await Task.Delay(remaining);
         }
 
-        var window = new MainWindow { DataContext = viewModel };
-        desktop.MainWindow = window;
-        desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-        window.Closed += async (_, _) =>
+        _window = new MainWindow { DataContext = _viewModel };
+        desktop.MainWindow = _window;
+        _window.Closing += OnWindowClosing;
+        desktop.Exit += async (_, _) =>
         {
             await mailService.DisposeAsync();
             (credentialStore as IDisposable)?.Dispose();
+            Instance?.Dispose();
         };
 
-        window.Show();
+        if (_trayAvailable)
+        {
+            CreateTrayIcon();
+        }
+
+        if (Instance is not null)
+        {
+            Instance.ActivationRequested += () => Dispatcher.UIThread.Post(ShowMainWindow);
+        }
+
+        _window.Show();
         splash.Close();
 
         // Auto sign-in with the password stored in KWallet (if any).
-        await viewModel.InitializeAsync();
+        await _viewModel.InitializeAsync();
+    }
+
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_quitting || !_trayAvailable)
+        {
+            Quit();
+            return;
+        }
+
+        // Like other mail clients on Plasma: closing hides to the tray, so snoozed and scheduled
+        // messages keep being handled.
+        e.Cancel = true;
+        _window?.Hide();
+        if (!_trayHintShown)
+        {
+            _trayHintShown = true;
+            DesktopNotifier.Show("VMail è ancora attivo",
+                "Continua nel vassoio di sistema per gestire i messaggi posticipati e programmati. Usa «Esci» dal menu dell'icona per chiuderlo.");
+        }
+    }
+
+    private void CreateTrayIcon()
+    {
+        var open = new NativeMenuItem("Apri VMail");
+        open.Click += (_, _) => ShowMainWindow();
+        var compose = new NativeMenuItem("Scrivi un messaggio");
+        compose.Click += (_, _) =>
+        {
+            ShowMainWindow();
+            _viewModel?.OpenComposeCommand.Execute(null);
+        };
+        var refresh = new NativeMenuItem("Aggiorna");
+        refresh.Click += (_, _) => _viewModel?.RefreshCommand.Execute(null);
+        var quit = new NativeMenuItem("Esci");
+        quit.Click += (_, _) => Quit();
+
+        var tray = new TrayIcon
+        {
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://VMail/Assets/vmail.png"))),
+            ToolTipText = "VMail — Client for Gmail",
+            Menu = [open, compose, refresh, new NativeMenuItemSeparator(), quit],
+            IsVisible = true
+        };
+        tray.Clicked += (_, _) =>
+        {
+            if (_window is { IsVisible: true, IsActive: true })
+            {
+                _window.Hide();
+            }
+            else
+            {
+                ShowMainWindow();
+            }
+        };
+
+        TrayIcon.SetIcons(this, [tray]);
+    }
+
+    private void ShowMainWindow()
+    {
+        if (_window is null)
+        {
+            return;
+        }
+
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized)
+        {
+            _window.WindowState = WindowState.Normal;
+        }
+
+        _window.Activate();
+    }
+
+    private void Quit()
+    {
+        if (_quitting && _desktop is null)
+        {
+            return;
+        }
+
+        _quitting = true;
+        TrayIcon.GetIcons(this)?.Clear();
+        _desktop?.Shutdown();
+        _desktop = null;
     }
 }
