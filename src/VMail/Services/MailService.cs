@@ -73,6 +73,23 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
                     folder.DirectorySeparator == '\0' ? '/' : folder.DirectorySeparator));
             }
 
+            // "Posticipati" is VMail's own label: create it up front so the folder is always there,
+            // not only after the first snooze.
+            if (result.All(f => f.Kind != MailFolderKind.Snoozed))
+            {
+                try
+                {
+                    var snoozed = await GetOrCreateSnoozeFolderAsync(client, ct);
+                    result.Add(new MailFolderInfo(snoozed.FullName, GetDisplayName(snoozed, MailFolderKind.Snoozed), 0, 0,
+                        MailFolderKind.Snoozed,
+                        snoozed.DirectorySeparator == '\0' ? '/' : snoozed.DirectorySeparator));
+                }
+                catch (Exception exception) when (exception is ImapCommandException or InvalidOperationException)
+                {
+                    // Without the label snoozing will report the error when used.
+                }
+            }
+
             return result
                 .OrderBy(f => f.Kind)
                 .ThenBy(f => f.DisplayName, StringComparer.CurrentCultureIgnoreCase)
@@ -632,7 +649,7 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
 
     private static MailFolderKind GetKind(ImapClient client, IMailFolder folder)
     {
-        if (string.Equals(folder.FullName, SnoozeFolderName, StringComparison.Ordinal))
+        if (string.Equals(folder.FullName, SnoozeFolderName, StringComparison.OrdinalIgnoreCase))
         {
             return MailFolderKind.Snoozed;
         }

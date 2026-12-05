@@ -106,7 +106,13 @@ public sealed class App : Application
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_quitting || !_trayAvailable)
+        if (_quitting)
+        {
+            // Shutdown in progress (started by Quit): let the window close.
+            return;
+        }
+
+        if (!_trayAvailable)
         {
             Quit();
             return;
@@ -179,14 +185,16 @@ public sealed class App : Application
 
     private void Quit()
     {
-        if (_quitting && _desktop is null)
+        // Shutdown closes the window, which raises Closing again: never re-enter.
+        if (_quitting)
         {
             return;
         }
 
         _quitting = true;
         TrayIcon.GetIcons(this)?.Clear();
-        _desktop?.Shutdown();
+        var desktop = _desktop;
         _desktop = null;
+        desktop?.Shutdown();
     }
 }
