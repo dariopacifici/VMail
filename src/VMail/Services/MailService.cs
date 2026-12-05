@@ -19,6 +19,9 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
     private const int TimeoutMs = 30_000;
     public const string SnoozeFolderName = "Posticipati";
 
+    /// <summary>Gmail refuses messages whose attachments exceed 25 MB.</summary>
+    public const long MaxAttachmentsBytes = 25L * 1024 * 1024;
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ImapClient? _imap;
     private string? _imapKey;
@@ -103,7 +106,8 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
                 MessageSummaryItems.Envelope |
                 MessageSummaryItems.InternalDate |
                 MessageSummaryItems.Flags |
-                MessageSummaryItems.PreviewText,
+                MessageSummaryItems.PreviewText |
+                MessageSummaryItems.BodyStructure,
                 ct);
 
             return summaries
@@ -114,7 +118,8 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
                     summary.InternalDate ?? summary.Envelope?.Date ?? DateTimeOffset.MinValue,
                     (summary.PreviewText ?? string.Empty).Trim(),
                     !summary.Flags.HasValue || !summary.Flags.Value.HasFlag(MessageFlags.Seen),
-                    summary.Envelope?.MessageId))
+                    summary.Envelope?.MessageId,
+                    HasAttachments(summary)))
                 .OrderByDescending(m => m.Date)
                 .ToList();
         }, cancellationToken);
@@ -143,7 +148,8 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
                 message.From.ToString(),
                 message.To.ToString(),
                 message.Date,
-                message.TextBody ?? HtmlToText(message.HtmlBody));
+                message.TextBody ?? HtmlToText(message.HtmlBody),
+                ExtractAttachments(message));
         }, cancellationToken);
     }
 
@@ -155,24 +161,7 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
     {
         ValidateAccount(account);
 
-        var recipients = outgoing.To
-            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (recipients.Length == 0)
-        {
-            throw new ArgumentException("Indica almeno un destinatario.", nameof(outgoing));
-        }
-
-        var message = new MimeMessage
-        {
-            Subject = outgoing.Subject,
-            Body = new TextPart("plain") { Text = outgoing.Body }
-        };
-        message.From.Add(new MailboxAddress(account.DisplayName, account.EmailAddress));
-
-        foreach (var recipient in recipients)
-        {
-            message.To.Add(MailboxAddress.Parse(recipient));
-        }
+        var message = BuildMessage(account, outgoing);
 
         using var client = new SmtpClient { Timeout = TimeoutMs };
         await client.ConnectAsync(account.SmtpHost, account.SmtpPort, SecureSocketOptions.StartTls, cancellationToken);
@@ -498,6 +487,143 @@ public sealed partial class MailService : IMailService, IAsyncDisposable
         }
 
         return name;
+    }
+
+    /// <summary>Builds the MIME message: plain text body plus any attachments.</summary>
+    internal static MimeMessage BuildMessage(AccountSettings account, OutgoingMessage outgoing)
+    {
+        var recipients = outgoing.To
+            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (recipients.Length == 0)
+        {
+            throw new ArgumentException("Indica almeno un destinatario.", nameof(outgoing));
+        }
+
+        var attachments = outgoing.Attachments ?? [];
+        if (attachments.Sum(a => a.Data.LongLength) > MaxAttachmentsBytes)
+        {
+            throw new ArgumentException("Gli allegati superano il limite di 25 MB di Gmail.", nameof(outgoing));
+        }
+
+        var builder = new BodyBuilder { TextBody = outgoing.Body };
+        foreach (var attachment in attachments)
+        {
+            var contentType = ContentType.TryParse(attachment.ContentType, out var parsed)
+                ? parsed
+                : new ContentType("application", "octet-stream");
+            builder.Attachments.Add(SanitizeFileName(attachment.FileName), attachment.Data, contentType);
+        }
+
+        var message = new MimeMessage
+        {
+            Subject = outgoing.Subject,
+            Body = builder.ToMessageBody()
+        };
+        message.From.Add(new MailboxAddress(account.DisplayName, account.EmailAddress));
+        foreach (var recipient in recipients)
+        {
+            message.To.Add(MailboxAddress.Parse(recipient));
+        }
+
+        return message;
+    }
+
+    private static bool HasAttachments(IMessageSummary summary)
+    {
+        try
+        {
+            return summary.Body is not null && summary.Attachments.Any();
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Decodes the files of a message: real attachments, attached e-mails and inline parts that
+    /// carry a file name (VMail shows the text body, so inline images would otherwise be lost).
+    /// </summary>
+    internal static IReadOnlyList<MailAttachment> ExtractAttachments(MimeMessage message)
+    {
+        var result = new List<MailAttachment>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var index = 0;
+
+        foreach (var entity in message.BodyParts)
+        {
+            switch (entity)
+            {
+                case MessagePart { Message: { } attached } messagePart:
+                {
+                    using var stream = new MemoryStream();
+                    attached.WriteTo(stream);
+                    var name = messagePart.ContentDisposition?.FileName
+                               ?? (string.IsNullOrWhiteSpace(attached.Subject) ? "messaggio" : attached.Subject) + ".eml";
+                    result.Add(new MailAttachment(UniqueName(names, SanitizeFileName(name)), "message/rfc822",
+                        stream.ToArray()));
+                    break;
+                }
+
+                case MimePart part:
+                {
+                    var hasName = !string.IsNullOrWhiteSpace(part.FileName);
+                    if (!part.IsAttachment && (!hasName || part is TextPart))
+                    {
+                        // Message text (plain/HTML) or an unnamed inline image.
+                        continue;
+                    }
+
+                    if (part.Content is null)
+                    {
+                        continue;
+                    }
+
+                    using var stream = new MemoryStream();
+                    part.Content.DecodeTo(stream);
+                    var mimeType = part.ContentType.MimeType;
+                    var name = hasName
+                        ? part.FileName!
+                        : $"allegato-{++index}" + (MimeTypes.TryGetExtension(mimeType, out var extension) ? extension : string.Empty);
+                    result.Add(new MailAttachment(UniqueName(names, SanitizeFileName(name)), mimeType, stream.ToArray(),
+                        !part.IsAttachment));
+                    break;
+                }
+            }
+        }
+
+        // Real attachments first, then inline files (signature logos and the like).
+        return result.OrderBy(a => a.IsInline).ToList();
+    }
+
+    /// <summary>Keeps only the file name and removes characters that are not valid on any OS.</summary>
+    internal static string SanitizeFileName(string? name)
+    {
+        name = (name ?? string.Empty).Replace('\\', '/');
+        name = name[(name.LastIndexOf('/') + 1)..];
+        var invalid = Path.GetInvalidFileNameChars().Concat(['<', '>', ':', '"', '|', '?', '*']).ToHashSet();
+        var clean = new string(name.Select(c => invalid.Contains(c) || char.IsControl(c) ? '_' : c).ToArray())
+            .Trim().TrimEnd('.');
+        if (clean.Length > 180)
+        {
+            var extension = Path.GetExtension(clean);
+            clean = clean[..(180 - extension.Length)] + extension;
+        }
+
+        return clean.Length == 0 || clean is "." or ".." ? "allegato" : clean;
+    }
+
+    internal static string UniqueName(ISet<string> used, string name)
+    {
+        var candidate = name;
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var extension = Path.GetExtension(name);
+        for (var i = 2; !used.Add(candidate); i++)
+        {
+            candidate = $"{stem} ({i}){extension}";
+        }
+
+        return candidate;
     }
 
     private static bool IsConnectionLost(Exception exception) =>

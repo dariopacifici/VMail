@@ -70,6 +70,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         InitializeActions();
         InitializeLabels();
         InitializeScheduling();
+        InitializeAttachments();
     }
 
     /// <summary>Gmail system folders (Inbox, Sent…) plus the local "Scheduled" view.</summary>
@@ -103,8 +104,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public string CredentialStoreName => _credentialStore.Name;
 
     public string RememberHint => _credentialStore.IsPersistent
-        ? "La password viene cifrata in KDE Wallet: non dovrai reinserirla ai prossimi avvii."
-        : "KDE Wallet non è disponibile: la password resterà solo in memoria fino alla chiusura.";
+        ? $"La password viene conservata cifrata in {_credentialStore.Name}: non dovrai reinserirla ai prossimi avvii."
+        : "Nessun portachiavi di sistema disponibile: la password resterà solo in memoria fino alla chiusura.";
+
+    public string RememberLabel => _credentialStore.IsPersistent
+        ? $"Ricorda la password ({_credentialStore.Name})"
+        : "Ricorda la password (portachiavi non disponibile)";
 
     public string LoginError
     {
@@ -305,7 +310,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool HasMultipleSelection => _selectedMessages.Count > 1;
     public string SelectionLabel => $"{_selectedMessages.Count} messaggi selezionati";
 
-    /// <summary>Loads the saved account and, if KWallet holds the password, signs in automatically.</summary>
+    /// <summary>Loads the saved account and, if the keychain holds the password, signs in automatically.</summary>
     public async Task InitializeAsync()
     {
         try
@@ -330,7 +335,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             }
             catch (Exception exception)
             {
-                Status = $"KDE Wallet non accessibile: {exception.Message}";
+                Status = $"{CredentialStoreName} non accessibile: {exception.Message}";
             }
 
             if (string.IsNullOrEmpty(saved))
@@ -712,6 +717,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private Task OpenComposeAsync()
     {
+        ResetCompose("Nuovo messaggio");
         OutgoingTo = string.Empty;
         OutgoingSubject = string.Empty;
         OutgoingBody = string.Empty;
@@ -726,6 +732,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
+        ResetCompose("Rispondi");
         OutgoingTo = message.From;
         OutgoingSubject = message.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase)
             ? message.Subject
@@ -781,7 +788,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             CurrentMessage = null;
             RaiseAccountChanged();
             IsSettingsOpen = true;
-            Status = "Disconnesso. La password è stata rimossa da KDE Wallet.";
+            Status = $"Disconnesso. La password è stata rimossa da {CredentialStoreName}.";
         }
         finally
         {
@@ -793,7 +800,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         try
         {
-            Process.Start(new ProcessStartInfo("xdg-open", AppPasswordsUrl) { UseShellExecute = false });
+            PlatformLauncher.Open(AppPasswordsUrl);
         }
         catch
         {
@@ -810,12 +817,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        if (IsOutgoingOverLimit)
+        {
+            Status = "Gli allegati superano il limite di 25 MB di Gmail: rimuovine qualcuno.";
+            return;
+        }
+
         IsBusy = true;
-        Status = "Invio in corso…";
+        Status = OutgoingAttachments.Count > 0 ? "Invio in corso (caricamento allegati)…" : "Invio in corso…";
         try
         {
-            await _mailService.SendAsync(account, password, new OutgoingMessage(OutgoingTo, OutgoingSubject, OutgoingBody));
+            await _mailService.SendAsync(account, password,
+                new OutgoingMessage(OutgoingTo, OutgoingSubject, OutgoingBody, BuildOutgoingAttachments()));
             IsComposing = false;
+            OutgoingAttachments.Clear();
             Status = "Messaggio inviato.";
         }
         catch (Exception exception)
@@ -882,6 +897,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         NotifyCommands();
     }
 
+    /// <summary>Re-evaluates every command (e.g. once the window provides file dialogs).</summary>
+    public void RefreshCommandStates() => NotifyCommands();
+
     private void NotifyCommands()
     {
         ConnectCommand.RaiseCanExecuteChanged();
@@ -895,5 +913,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ReplyCommand.RaiseCanExecuteChanged();
         NotifyActionCommands();
         NotifySchedulingCommands();
+        NotifyAttachmentCommands();
     }
 }

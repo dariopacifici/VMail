@@ -6,14 +6,21 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AssemblyName>VMail</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>VMail</Product>
     <Company>_dpDev</Company>
     <Description>Client for Gmail</Description>
+    <Copyright>© 2026 _dpDev</Copyright>
+    <ApplicationIcon>vmail.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>it;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <!-- Icon used by Windows toast notifications and by the installers. -->
+    <None Include="Assets/vmail.png" Link="vmail.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="vmail.ico" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="VMail.Tests" />
   </ItemGroup>
 
@@ -26,4 +33,12 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
   </ItemGroup>
+
+  <!-- SkiaSharp/HarfBuzz ship ~100 MB of native debug symbols: keep them out of the packages. -->
+  <Target Name="RemovePublishedPdbs" AfterTargets="Publish">
+    <ItemGroup>
+      <_PublishedPdb Include="$(PublishDir)*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PublishedPdb)" />
+  </Target>
 </Project>

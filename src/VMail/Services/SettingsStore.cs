@@ -12,11 +12,7 @@ public sealed class SettingsStore : ISettingsStore
 
     public SettingsStore(string? baseDirectory = null)
     {
-        var configHome = baseDirectory
-            ?? Environment.GetEnvironmentVariable("XDG_CONFIG_HOME")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-
-        FilePath = Path.Combine(configHome, "VMail", "settings.json");
+        FilePath = Path.Combine(AppPaths.GetConfigDirectory(baseDirectory), "settings.json");
     }
 
     public string FilePath { get; }

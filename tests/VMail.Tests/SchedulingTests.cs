@@ -45,7 +45,10 @@ public sealed class SchedulingTests : IDisposable
         Assert.Equal(["Lavori"], loaded.ExpandedFolders);
         Assert.Equal("abc@example.test", Assert.Single(loaded.Snoozed).MessageId);
         Assert.Equal("Ciao", Assert.Single(loaded.Scheduled).Subject);
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(store.FilePath));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(store.FilePath));
+        }
     }
 
     public void Dispose()

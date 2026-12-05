@@ -139,6 +139,24 @@
       <Setter Property="BoxShadow" Value="0 16 48 0 #44000000" />
     </Style>
 
+    <Style Selector="Border.attachment">
+      <Setter Property="Background" Value="{DynamicResource VFieldBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource VBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="Margin" Value="0,0,10,10" />
+    </Style>
+    <Style Selector="Border.attachment:pointerover">
+      <Setter Property="Background" Value="{DynamicResource VHoverBrush}" />
+    </Style>
+    <Style Selector="Border.dropTarget">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.dropTarget.active">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+
     <Style Selector="TextBlock.h1">
       <Setter Property="FontSize" Value="22" />
       <Setter Property="FontWeight" Value="Bold" />
@@ -409,6 +427,9 @@
                     <TextBlock Text="{Binding SenderName}" FontWeight="{Binding TitleWeight}"
                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource VTextBrush}" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                      <PathIcon Width="13" Height="13" Data="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"
+                                Foreground="{DynamicResource VSubtleTextBrush}" IsVisible="{Binding HasAttachments}"
+                                VerticalAlignment="Center" ToolTip.Tip="Contiene allegati" />
                       <Ellipse Width="8" Height="8" Fill="{DynamicResource VAccentBrush}"
                                IsVisible="{Binding IsUnread}" VerticalAlignment="Center" />
                       <TextBlock Text="{Binding DateLabel}" FontSize="11" Classes="subtle" VerticalAlignment="Center" />
@@ -448,13 +469,21 @@
               <Grid ColumnDefinitions="*,Auto">
                 <SelectableTextBlock Text="{Binding CurrentMessage.Subject, FallbackValue=''}" FontSize="22"
                                      FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource VTextBrush}" />
-                <Button Grid.Column="1" Classes="flat" Margin="12,0,0,0" VerticalAlignment="Top"
-                        Command="{Binding ReplyCommand}" ToolTip.Tip="Rispondi" IsVisible="{Binding IsMailView}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Width="16" Height="16" Data="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
-                    <TextBlock Text="Rispondi" />
-                  </StackPanel>
-                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0"
+                            VerticalAlignment="Top" IsVisible="{Binding IsMailView}">
+                  <Button Classes="flat" Command="{Binding ReplyCommand}" ToolTip.Tip="Rispondi">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Width="16" Height="16" Data="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
+                      <TextBlock Text="Rispondi" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="flat" Command="{Binding ForwardCommand}" ToolTip.Tip="Inoltra (con gli allegati)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Width="16" Height="16" Data="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z" />
+                      <TextBlock Text="Inoltra" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
               </Grid>
               <Grid ColumnDefinitions="Auto,*">
                 <Border Width="42" Height="42" CornerRadius="21"
@@ -473,6 +502,67 @@
               </Grid>
               <Border Height="1" Background="{DynamicResource VBorderBrush}" />
             </StackPanel>
+
+            <!-- Allegati del messaggio -->
+            <Border DockPanel.Dock="Bottom" Margin="32,0,32,18" Padding="0,12,0,0"
+                    BorderBrush="{DynamicResource VBorderBrush}" BorderThickness="0,1,0,0"
+                    IsVisible="{Binding CurrentMessage.HasAttachments, FallbackValue=False}">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                  <PathIcon Width="16" Height="16" Data="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z" Foreground="{DynamicResource VSubtleTextBrush}" />
+                  <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                             Text="{Binding CurrentMessage.AttachmentsSummary, FallbackValue=''}"
+                             Foreground="{DynamicResource VTextBrush}" />
+                  <Button Grid.Column="2" Classes="flat" Command="{Binding SaveAllAttachmentsCommand}"
+                          ToolTip.Tip="Salva tutti gli allegati in una cartella">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Width="14" Height="14" Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                      <TextBlock Text="Salva tutti" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+                <ScrollViewer MaxHeight="190" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding CurrentMessage.Attachments, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:MailAttachment">
+                        <Border Classes="attachment" Width="250" DoubleTapped="OnAttachmentDoubleTapped"
+                                ToolTip.Tip="{Binding FileName}">
+                          <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Width="40" Height="40" CornerRadius="8" Background="{Binding KindBrush}">
+                              <TextBlock Text="{Binding Extension}" FontSize="10" FontWeight="Bold" Foreground="White"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center" Spacing="1">
+                              <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" FontSize="13"
+                                         Foreground="{DynamicResource VTextBrush}" />
+                              <TextBlock Text="{Binding SizeLabel}" FontSize="11" Classes="subtle" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                              <Button Classes="mini" ToolTip.Tip="Apri con l'applicazione predefinita"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenAttachmentCommand}"
+                                      CommandParameter="{Binding}">
+                                <PathIcon Width="15" Height="15" Data="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z" />
+                              </Button>
+                              <Button Classes="mini" ToolTip.Tip="Salva con nome…"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SaveAttachmentCommand}"
+                                      CommandParameter="{Binding}">
+                                <PathIcon Width="15" Height="15" Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+
             <ScrollViewer>
               <SelectableTextBlock Margin="32,18,32,32" Text="{Binding CurrentMessage.Body, FallbackValue=''}"
                                    TextWrapping="Wrap" FontSize="14" LineHeight="22"
@@ -495,13 +585,15 @@
 
     <!-- ═════════ Composizione ═════════ -->
     <Border Grid.Row="0" Grid.RowSpan="4" IsVisible="{Binding IsComposing}" Background="{DynamicResource VOverlayBrush}">
-      <Border MaxWidth="780" Height="580" Margin="40" Background="{DynamicResource VCardBrush}"
-              CornerRadius="14" VerticalAlignment="Center" BoxShadow="0 16 48 0 #44000000" ClipToBounds="True">
-        <Grid RowDefinitions="54,Auto,Auto,*,Auto">
+      <Border x:Name="ComposeCard" MaxWidth="780" Height="620" Margin="40" Background="{DynamicResource VCardBrush}"
+              CornerRadius="14" VerticalAlignment="Center" BoxShadow="0 16 48 0 #44000000" ClipToBounds="True"
+              DragDrop.AllowDrop="True">
+        <Panel>
+        <Grid RowDefinitions="54,Auto,Auto,*,Auto,Auto">
           <Border Grid.Row="0" Background="{DynamicResource VSidebarBrush}"
                   BorderBrush="{DynamicResource VBorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="20,0,10,0" ColumnDefinitions="*,Auto">
-              <TextBlock Text="Nuovo messaggio" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16" />
+              <TextBlock Text="{Binding ComposeTitle}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16" />
               <Button Grid.Column="1" Classes="flat" Command="{Binding CancelComposeCommand}" ToolTip.Tip="Chiudi">
                 <PathIcon Width="14" Height="14" Data="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
               </Button>
@@ -514,7 +606,50 @@
           <TextBox Grid.Row="3" Margin="20,10" PlaceholderText="Scrivi il messaggio…" CornerRadius="8"
                    Padding="12" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding OutgoingBody}"
                    VerticalContentAlignment="Top" />
-          <StackPanel Grid.Row="4" Margin="20,0,20,18" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+
+          <!-- Allegati in uscita -->
+          <StackPanel Grid.Row="4" Margin="20,0,20,8" Spacing="6" IsVisible="{Binding HasOutgoingAttachments}">
+            <TextBlock Text="{Binding OutgoingAttachmentsSummary}" FontSize="12" Classes="subtle" />
+            <ScrollViewer MaxHeight="104" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding OutgoingAttachments}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="models:MailAttachment">
+                    <Border Classes="attachment" Padding="6,4" Margin="0,0,8,6" ToolTip.Tip="{Binding FileName}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Width="28" Height="28" CornerRadius="6" Background="{Binding KindBrush}">
+                          <TextBlock Text="{Binding Extension}" FontSize="8" FontWeight="Bold" Foreground="White"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding FileName}" MaxWidth="200" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource VTextBrush}" />
+                        <TextBlock Text="{Binding SizeLabel}" VerticalAlignment="Center" FontSize="11" Classes="subtle" />
+                        <Button Classes="mini" ToolTip.Tip="Rimuovi allegato" Padding="3"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveAttachmentCommand}"
+                                CommandParameter="{Binding}">
+                          <PathIcon Width="10" Height="10" Data="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+
+          <Grid Grid.Row="5" Margin="20,0,20,18" ColumnDefinitions="Auto,*,Auto">
+          <Button Classes="flat" Command="{Binding AddAttachmentCommand}"
+                  ToolTip.Tip="Allega file (puoi anche trascinarli qui, max 25 MB)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="16" Height="16" Data="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z" />
+              <TextBlock Text="Allega" />
+            </StackPanel>
+          </Button>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="flat" Content="Annulla" Command="{Binding CancelComposeCommand}" />
             <Button Classes="flat" ToolTip.Tip="Programma l'invio">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -539,7 +674,19 @@
               </StackPanel>
             </Button>
           </StackPanel>
+          </Grid>
         </Grid>
+
+        <!-- Suggerimento durante il trascinamento di file -->
+        <Border x:Name="DropHint" Classes="dropTarget" Margin="10" CornerRadius="12" BorderThickness="2"
+                BorderBrush="{DynamicResource VAccentBrush}" Background="{DynamicResource VInfoBgBrush}" Opacity="0.95">
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+            <PathIcon Width="40" Height="40" Data="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z" Foreground="{DynamicResource VAccentBrush}" />
+            <TextBlock Text="Rilascia i file per allegarli" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{DynamicResource VAccentBrush}" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        </Panel>
       </Border>
     </Border>
 
@@ -582,7 +729,7 @@
             </StackPanel>
 
             <CheckBox IsChecked="{Binding RememberPassword}" IsEnabled="{Binding CanRememberPassword}">
-              <TextBlock Text="Ricorda la password in KDE Wallet" Foreground="{DynamicResource VTextBrush}" />
+              <TextBlock Text="{Binding RememberLabel}" Foreground="{DynamicResource VTextBrush}" />
             </CheckBox>
 
             <Border Background="{DynamicResource VErrorBgBrush}" CornerRadius="8" Padding="12,10"

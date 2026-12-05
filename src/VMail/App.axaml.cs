@@ -45,10 +45,14 @@ public sealed class App : Application
     {
         var started = DateTime.UtcNow;
 
-        splash.SetStatus("Connessione a KDE Wallet…");
-        ICredentialStore credentialStore =
-            (ICredentialStore?)await KWalletCredentialStore.TryCreateAsync() ?? new SessionCredentialStore();
+        splash.SetStatus("Apertura del portachiavi…");
+        var credentialStore = await CredentialStoreFactory.CreateAsync();
         _trayAvailable = await TraySupport.IsAvailableAsync();
+        AppPaths.CleanTempAttachments();
+        if (OperatingSystem.IsWindows())
+        {
+            DesktopNotifier.RegisterWindowsAppId(Path.Combine(AppContext.BaseDirectory, "vmail.png"));
+        }
 
         var mailService = new MailService();
         _viewModel = new MainWindowViewModel(new SettingsStore(), credentialStore, mailService);
@@ -81,10 +85,22 @@ public sealed class App : Application
             Instance.ActivationRequested += () => Dispatcher.UIThread.Post(ShowMainWindow);
         }
 
+        // macOS: clicking the Dock icon while the window is hidden brings it back.
+        if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+        {
+            activatable.Activated += (_, e) =>
+            {
+                if (e.Kind == ActivationKind.Reopen)
+                {
+                    ShowMainWindow();
+                }
+            };
+        }
+
         _window.Show();
         splash.Close();
 
-        // Auto sign-in with the password stored in KWallet (if any).
+        // Auto sign-in with the password stored in the system keychain (if any).
         await _viewModel.InitializeAsync();
     }
 
@@ -96,7 +112,7 @@ public sealed class App : Application
             return;
         }
 
-        // Like other mail clients on Plasma: closing hides to the tray, so snoozed and scheduled
+        // Like other mail clients: closing hides to the tray / menu bar, so snoozed and scheduled
         // messages keep being handled.
         e.Cancel = true;
         _window?.Hide();
@@ -104,7 +120,7 @@ public sealed class App : Application
         {
             _trayHintShown = true;
             DesktopNotifier.Show("VMail è ancora attivo",
-                "Continua nel vassoio di sistema per gestire i messaggi posticipati e programmati. Usa «Esci» dal menu dell'icona per chiuderlo.");
+                (OperatingSystem.IsMacOS() ? "Continua nella barra dei menu" : "Continua nell'area di notifica") + " per gestire i messaggi posticipati e programmati. Usa «Esci» dal menu dell'icona per chiuderlo.");
         }
     }
 

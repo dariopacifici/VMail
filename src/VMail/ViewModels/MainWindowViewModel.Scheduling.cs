@@ -263,15 +263,35 @@ public sealed partial class MainWindowViewModel
 
     private void ScheduleOutgoing(DateTimeOffset sendAt)
     {
-        _state.Scheduled.Add(new ScheduledMessage
+        if (IsOutgoingOverLimit)
+        {
+            Status = "Gli allegati superano il limite di 25 MB di Gmail: rimuovine qualcuno.";
+            return;
+        }
+
+        var item = new ScheduledMessage
         {
             To = OutgoingTo.Trim(),
             Subject = OutgoingSubject,
             Body = OutgoingBody,
             SendAt = sendAt
-        });
+        };
+
+        try
+        {
+            item.Attachments = SaveScheduledAttachments(item.Id);
+        }
+        catch (Exception exception)
+        {
+            Outbox.Delete(item.Id);
+            Status = $"Impossibile conservare gli allegati per l'invio programmato: {exception.Message}";
+            return;
+        }
+
+        _state.Scheduled.Add(item);
         SaveState();
         IsComposing = false;
+        OutgoingAttachments.Clear();
         Status = $"Invio programmato per {FormatWhen(sendAt)}. Lo trovi in «Programmati».";
         UpdateScheduledFolder();
     }
@@ -325,7 +345,8 @@ public sealed partial class MainWindowViewModel
             var preview = item.Body.ReplaceLineEndings(" ").Trim();
             list.Add(new MailMessageSummary(uid,
                 string.IsNullOrWhiteSpace(item.Subject) ? "(Senza oggetto)" : item.Subject,
-                "A: " + item.To, item.SendAt, preview.Length > 160 ? preview[..160] : preview, false)
+                "A: " + item.To, item.SendAt, preview.Length > 160 ? preview[..160] : preview, false,
+                hasAttachments: item.Attachments.Count > 0)
             {
                 Note = item.LastError is null
                     ? "Invio programmato " + FormatWhen(item.SendAt)
@@ -350,7 +371,8 @@ public sealed partial class MainWindowViewModel
         {
             CurrentMessage = new MailMessageContent(summary.Id, summary.Subject,
                 _account?.EmailAddress ?? string.Empty, item.To, item.SendAt,
-                $"Invio programmato {FormatWhen(item.SendAt)}.{Environment.NewLine}{Environment.NewLine}{item.Body}");
+                $"Invio programmato {FormatWhen(item.SendAt)}.{Environment.NewLine}{Environment.NewLine}{item.Body}",
+                LoadScheduledAttachments(item));
         }
     }
 
@@ -363,6 +385,7 @@ public sealed partial class MainWindowViewModel
         foreach (var item in items)
         {
             _state.Scheduled.Remove(item);
+            Outbox.Delete(item.Id);
         }
 
         SaveState();
@@ -378,9 +401,17 @@ public sealed partial class MainWindowViewModel
             return Task.CompletedTask;
         }
 
+        var attachments = LoadScheduledAttachments(item);
         _state.Scheduled.Remove(item);
         SaveState();
         UpdateScheduledFolder();
+        ResetCompose("Modifica messaggio programmato");
+        foreach (var attachment in attachments)
+        {
+            OutgoingAttachments.Add(attachment);
+        }
+
+        Outbox.Delete(item.Id);
         OutgoingTo = item.To;
         OutgoingSubject = item.Subject;
         OutgoingBody = item.Body;
@@ -484,8 +515,10 @@ public sealed partial class MainWindowViewModel
 
                 try
                 {
-                    await _mailService.SendAsync(account, password, new OutgoingMessage(item.To, item.Subject, item.Body));
+                    await _mailService.SendAsync(account, password,
+                        new OutgoingMessage(item.To, item.Subject, item.Body, Outbox.Load(item)));
                     _state.Scheduled.Remove(item);
+                    Outbox.Delete(item.Id);
                     _nextSendAttempt.Remove(item.Id);
                     changed = true;
                     NotificationRequested?.Invoke("Messaggio programmato inviato", $"A {item.To}: {item.Subject}");

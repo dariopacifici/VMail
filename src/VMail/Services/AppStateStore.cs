@@ -19,6 +19,16 @@ public sealed class ScheduledMessage
     public DateTimeOffset SendAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
     public string? LastError { get; set; }
+
+    /// <summary>Files queued with the message, copied into the local outbox folder.</summary>
+    public List<ScheduledAttachment> Attachments { get; set; } = [];
+}
+
+public sealed class ScheduledAttachment
+{
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = "application/octet-stream";
+    public string Path { get; set; } = string.Empty;
 }
 
 /// <summary>Local, per-user state that Gmail cannot store over IMAP.</summary>
@@ -37,7 +47,7 @@ public interface IAppStateStore
     void Save(AppState state);
 }
 
-/// <summary>Stored in $XDG_CONFIG_HOME/VMail/state.json (file mode 600: it contains drafts).</summary>
+/// <summary>Stored in state.json in <see cref="AppPaths.ConfigDirectory"/> (mode 600: it contains drafts).</summary>
 public sealed class AppStateStore : IAppStateStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -45,10 +55,7 @@ public sealed class AppStateStore : IAppStateStore
 
     public AppStateStore(string? baseDirectory = null)
     {
-        var configHome = baseDirectory
-            ?? Environment.GetEnvironmentVariable("XDG_CONFIG_HOME")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-        FilePath = Path.Combine(configHome, "VMail", "state.json");
+        FilePath = Path.Combine(AppPaths.GetConfigDirectory(baseDirectory), "state.json");
     }
 
     public string FilePath { get; }
@@ -77,10 +84,7 @@ public sealed class AppStateStore : IAppStateStore
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             var temporary = FilePath + ".tmp";
             File.WriteAllText(temporary, JsonSerializer.Serialize(state, JsonOptions));
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            }
+            AppPaths.MakePrivate(temporary);
 
             File.Move(temporary, FilePath, true);
         }

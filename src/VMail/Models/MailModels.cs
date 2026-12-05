@@ -87,7 +87,8 @@ public sealed class MailMessageSummary(
     DateTimeOffset date,
     string preview,
     bool isUnread,
-    string? messageId = null) : INotifyPropertyChanged
+    string? messageId = null,
+    bool hasAttachments = false) : INotifyPropertyChanged
 {
     private bool _isUnread = isUnread;
     private string? _note;
@@ -108,6 +109,9 @@ public sealed class MailMessageSummary(
     }
 
     public bool HasNote => !string.IsNullOrEmpty(_note);
+
+    /// <summary>True when the message carries at least one attachment (paperclip in the list).</summary>
+    public bool HasAttachments { get; } = hasAttachments;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -198,6 +202,83 @@ public sealed record MailMessageContent(
     string From,
     string To,
     DateTimeOffset Date,
-    string Body);
+    string Body,
+    IReadOnlyList<MailAttachment> Attachments)
+{
+    public bool HasAttachments => Attachments.Count > 0;
 
-public sealed record OutgoingMessage(string To, string Subject, string Body);
+    public string AttachmentsSummary => Attachments.Count == 1
+        ? "1 allegato · " + MailAttachment.FormatSize(Attachments[0].Size)
+        : $"{Attachments.Count} allegati · {MailAttachment.FormatSize(Attachments.Sum(a => a.Size))}";
+}
+
+/// <summary>A file received with a message (or queued with a scheduled one), already decoded.</summary>
+public sealed class MailAttachment(string fileName, string contentType, byte[] data, bool isInline = false)
+{
+    public string FileName { get; } = fileName;
+    public string ContentType { get; } = contentType;
+    public byte[] Data { get; } = data;
+    public bool IsInline { get; } = isInline;
+    public long Size => Data.LongLength;
+    public string SizeLabel => FormatSize(Size);
+
+    public string Extension
+    {
+        get
+        {
+            var extension = Path.GetExtension(FileName).TrimStart('.').ToUpperInvariant();
+            return extension.Length is > 0 and <= 4 ? extension : "FILE";
+        }
+    }
+
+    public IBrush KindBrush => Brush.Parse(Path.GetExtension(FileName).ToLowerInvariant() switch
+    {
+        ".pdf" => "#da4453",
+        ".doc" or ".docx" or ".odt" or ".rtf" or ".txt" or ".md" => "#1d99f3",
+        ".xls" or ".xlsx" or ".ods" or ".csv" => "#27ae60",
+        ".ppt" or ".pptx" or ".odp" or ".key" => "#f67400",
+        ".zip" or ".rar" or ".7z" or ".tar" or ".gz" or ".xz" => "#7f8c8d",
+        ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp" or ".svg" or ".heic" => "#9b59b6",
+        ".mp3" or ".wav" or ".ogg" or ".flac" or ".m4a" => "#e91e63",
+        ".mp4" or ".mov" or ".mkv" or ".avi" or ".webm" => "#3f51b5",
+        ".eml" or ".msg" => "#16a085",
+        _ => "#6e7378"
+    });
+
+    /// <summary>
+    /// Files that would run code when opened with a double click: VMail only lets the user save them.
+    /// </summary>
+    public bool IsPotentiallyDangerous => IsDangerousFileName(FileName);
+
+    private static readonly HashSet<string> DangerousExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".com", ".scr", ".pif", ".bat", ".cmd", ".msi", ".msp", ".msc", ".cpl", ".hta", ".jar",
+        ".js", ".jse", ".vbs", ".vbe", ".wsf", ".wsh", ".ps1", ".psm1", ".lnk", ".reg", ".inf", ".dll",
+        ".sh", ".bash", ".zsh", ".csh", ".run", ".bin", ".appimage", ".desktop", ".deb", ".rpm",
+        ".app", ".command", ".pkg", ".dmg", ".workflow", ".scpt", ".applescript", ".py", ".pl", ".rb"
+    };
+
+    public static bool IsDangerousFileName(string fileName) =>
+        DangerousExtensions.Contains(Path.GetExtension(fileName.Trim().TrimEnd('.')));
+
+    public static string FormatSize(long bytes)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        return bytes switch
+        {
+            < 1024 => $"{bytes} B",
+            < 1024 * 1024 => (bytes / 1024.0).ToString("0", culture) + " KB",
+            < 1024L * 1024 * 1024 => (bytes / (1024.0 * 1024)).ToString("0.0", culture) + " MB",
+            _ => (bytes / (1024.0 * 1024 * 1024)).ToString("0.00", culture) + " GB"
+        };
+    }
+}
+
+/// <summary>A file attached to an outgoing message.</summary>
+public sealed record OutgoingAttachment(string FileName, string ContentType, byte[] Data);
+
+public sealed record OutgoingMessage(
+    string To,
+    string Subject,
+    string Body,
+    IReadOnlyList<OutgoingAttachment>? Attachments = null);
