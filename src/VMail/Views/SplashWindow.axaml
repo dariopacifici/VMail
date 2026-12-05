@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:VMail.Controls"
+        x:Class="VMail.Views.SplashWindow"
+        Title="VMail"
+        Width="560"
+        Height="340"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False">
+  <Border CornerRadius="18" ClipToBounds="True" BorderThickness="1" BorderBrush="#33FFFFFF">
+    <Border.Background>
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#1E2A36" />
+        <GradientStop Offset="0.55" Color="#17324A" />
+        <GradientStop Offset="1" Color="#0F4C78" />
+      </LinearGradientBrush>
+    </Border.Background>
+    <Grid RowDefinitions="*,Auto">
+      <!-- Cerchi decorativi sullo sfondo -->
+      <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
+        <Ellipse Canvas.Left="360" Canvas.Top="-90" Width="300" Height="300" Fill="#3DAEE9" Opacity="0.10" />
+        <Ellipse Canvas.Left="-80" Canvas.Top="210" Width="220" Height="220" Fill="#F6A623" Opacity="0.07" />
+      </Canvas>
+
+      <StackPanel x:Name="SplashContent" Grid.Row="0" Orientation="Horizontal" Spacing="28"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+        <StackPanel.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="0:0:0.5" />
+          </Transitions>
+        </StackPanel.Transitions>
+        <c:VMailLogo Width="132" Height="132" />
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="VMail" FontSize="52" FontWeight="Bold" Foreground="White"
+                     LetterSpacing="-1" />
+          <TextBlock Text="Client for Gmail" FontSize="18" Foreground="#CFE8F8" />
+          <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,14,0,0">
+            <TextBlock Text="by" FontSize="13" Foreground="#8FA9BD" VerticalAlignment="Center" />
+            <TextBlock Text="_Dev" FontSize="13" FontWeight="SemiBold" Foreground="#F6A623"
+                       FontFamily="monospace" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Margin="40,0,40,26" Spacing="10">
+        <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" CornerRadius="2"
+                     Foreground="#3DAEE9" Background="#22FFFFFF" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="StatusText" Text="Avvio in corso…" FontSize="11" Foreground="#8FA9BD" />
+          <TextBlock x:Name="VersionText" Grid.Column="1" FontSize="11" Foreground="#5F7A90" />
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

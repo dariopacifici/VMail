@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug VMail (KDE/Linux)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-vmail-debug",
+      "program": "${workspaceFolder}/src/VMail/bin/Debug/net10.0/VMail.dll",
+      "cwd": "${workspaceFolder}/src/VMail",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    },
+    {
+      "name": "Debug VMail con X11",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-vmail-debug",
+      "program": "${workspaceFolder}/src/VMail/bin/Debug/net10.0/VMail.dll",
+      "cwd": "${workspaceFolder}/src/VMail",
+      "console": "integratedTerminal",
+      "stopAtEntry": false,
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development",
+        "AVALONIA_PLATFORM": "x11"
+      }
+    }
+  ]
+}

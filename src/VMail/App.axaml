@@ -1,0 +1,112 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VMail.App"
+             Name="VMail"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <!-- Palette ispirata a KDE Breeze (chiaro) -->
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="VWindowBrush" Color="#EFF0F1" />
+          <SolidColorBrush x:Key="VHeaderBrush" Color="#FCFCFC" />
+          <SolidColorBrush x:Key="VSidebarBrush" Color="#F4F5F6" />
+          <SolidColorBrush x:Key="VCardBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="VFieldBrush" Color="#F1F3F5" />
+          <SolidColorBrush x:Key="VBorderBrush" Color="#DDE1E5" />
+          <SolidColorBrush x:Key="VTextBrush" Color="#232629" />
+          <SolidColorBrush x:Key="VSubtleTextBrush" Color="#6E7378" />
+          <SolidColorBrush x:Key="VHoverBrush" Color="#E5F1FB" />
+          <SolidColorBrush x:Key="VSelectedBrush" Color="#CDE6F9" />
+          <SolidColorBrush x:Key="VBadgeBrush" Color="#DDEFFC" />
+          <SolidColorBrush x:Key="VOverlayBrush" Color="#66232629" />
+          <SolidColorBrush x:Key="VErrorBgBrush" Color="#FDECEA" />
+          <SolidColorBrush x:Key="VInfoBgBrush" Color="#EAF5FD" />
+        </ResourceDictionary>
+        <!-- Palette ispirata a KDE Breeze Dark -->
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="VWindowBrush" Color="#1B1E20" />
+          <SolidColorBrush x:Key="VHeaderBrush" Color="#2A2E32" />
+          <SolidColorBrush x:Key="VSidebarBrush" Color="#202326" />
+          <SolidColorBrush x:Key="VCardBrush" Color="#232629" />
+          <SolidColorBrush x:Key="VFieldBrush" Color="#31363B" />
+          <SolidColorBrush x:Key="VBorderBrush" Color="#3A3F45" />
+          <SolidColorBrush x:Key="VTextBrush" Color="#FCFCFC" />
+          <SolidColorBrush x:Key="VSubtleTextBrush" Color="#A1A9B1" />
+          <SolidColorBrush x:Key="VHoverBrush" Color="#2C3E4F" />
+          <SolidColorBrush x:Key="VSelectedBrush" Color="#1E4B6B" />
+          <SolidColorBrush x:Key="VBadgeBrush" Color="#244A66" />
+          <SolidColorBrush x:Key="VOverlayBrush" Color="#99000000" />
+          <SolidColorBrush x:Key="VErrorBgBrush" Color="#4A2526" />
+          <SolidColorBrush x:Key="VInfoBgBrush" Color="#1F3A4F" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <SolidColorBrush x:Key="VAccentBrush" Color="#1D99F3" />
+      <SolidColorBrush x:Key="VAccentHoverBrush" Color="#3DAEE9" />
+      <SolidColorBrush x:Key="VErrorBrush" Color="#DA4453" />
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#1D99F3" />
+        <ColorPaletteResources x:Key="Dark" Accent="#3DAEE9" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <!-- Pulsante principale (accento Breeze) -->
+    <Style Selector="Button.accent">
+      <Setter Property="Background" Value="{DynamicResource VAccentBrush}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16,9" />
+    </Style>
+    <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource VAccentHoverBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#147FCB" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Pulsanti della barra strumenti -->
+    <Style Selector="Button.flat">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Foreground" Value="{DynamicResource VTextBrush}" />
+    </Style>
+    <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource VHoverBrush}" />
+    </Style>
+
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource VAccentBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource VAccentHoverBrush}" />
+    </Style>
+
+    <Style Selector="TextBox.field">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="PathIcon">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+    </Style>
+  </Application.Styles>
+</Application>

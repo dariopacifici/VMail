@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VMail.Controls.VMailLogo">
+  <!-- Stessa grafica di packaging/vmail.svg, in forma vettoriale nativa -->
+  <Viewbox Stretch="Uniform">
+    <Canvas Width="128" Height="128">
+      <Rectangle Canvas.Left="8" Canvas.Top="10" Width="112" Height="112"
+                 RadiusX="26" RadiusY="26" Fill="#000000" Opacity="0.18" />
+      <Rectangle Canvas.Left="8" Canvas.Top="6" Width="112" Height="112" RadiusX="26" RadiusY="26">
+        <Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#5CC8F5" />
+            <GradientStop Offset="1" Color="#1B80D0" />
+          </LinearGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+      <Rectangle Canvas.Left="8" Canvas.Top="6" Width="112" Height="56"
+                 RadiusX="26" RadiusY="26" Fill="#FFFFFF" Opacity="0.08" />
+      <Rectangle Canvas.Left="22" Canvas.Top="34" Width="84" Height="62" RadiusX="9" RadiusY="9">
+        <Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#FFFFFF" />
+            <GradientStop Offset="1" Color="#E6EEF5" />
+          </LinearGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+      <Path Data="M26 92 L54 66 M102 92 L74 66" Stroke="#C7D3DE" StrokeThickness="4"
+            StrokeLineCap="Round" />
+      <Path Data="M30 42 L64 74 L98 42" StrokeThickness="11" StrokeLineCap="Round" StrokeJoin="Round">
+        <Path.Stroke>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Offset="0" Color="#EF4F3E" />
+            <GradientStop Offset="1" Color="#F6A623" />
+          </LinearGradientBrush>
+        </Path.Stroke>
+      </Path>
+    </Canvas>
+  </Viewbox>
+</UserControl>

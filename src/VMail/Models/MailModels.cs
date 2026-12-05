@@ -1,0 +1,150 @@
+using Avalonia.Media;
+using MailKit;
+
+namespace VMail.Models;
+
+public sealed record AccountSettings
+{
+    public string DisplayName { get; init; } = string.Empty;
+    public string EmailAddress { get; init; } = string.Empty;
+    public string ImapHost { get; init; } = string.Empty;
+    public int ImapPort { get; init; } = 993;
+    public bool ImapUseSsl { get; init; } = true;
+    public string SmtpHost { get; init; } = string.Empty;
+    public int SmtpPort { get; init; } = 587;
+    public bool SmtpUseSsl { get; init; }
+    public string UserName { get; init; } = string.Empty;
+}
+
+public enum MailFolderKind
+{
+    Inbox,
+    Starred,
+    Important,
+    Sent,
+    Drafts,
+    All,
+    Junk,
+    Trash,
+    Label
+}
+
+public sealed record MailFolderInfo(
+    string FullName,
+    string DisplayName,
+    int MessageCount,
+    int UnreadCount = 0,
+    MailFolderKind Kind = MailFolderKind.Label)
+{
+    private static readonly Dictionary<MailFolderKind, Geometry> Icons = new();
+
+    public bool HasUnread => UnreadCount > 0;
+
+    public Geometry Icon
+    {
+        get
+        {
+            lock (Icons)
+            {
+                if (!Icons.TryGetValue(Kind, out var geometry))
+                {
+                    geometry = Geometry.Parse(IconData);
+                    Icons[Kind] = geometry;
+                }
+
+                return geometry;
+            }
+        }
+    }
+
+    /// <summary>Icon path data (24×24 Material-style glyph) for the folder kind.</summary>
+    public string IconData => Kind switch
+    {
+        MailFolderKind.Inbox => "M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z",
+        MailFolderKind.Starred => "M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+        MailFolderKind.Important => "M3.5 18.99 11 19c.65 0 1.26-.31 1.63-.84L17 12l-4.37-6.16C12.26 5.31 11.65 5 11 5l-7.5.01L8.34 12 3.5 18.99z",
+        MailFolderKind.Sent => "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
+        MailFolderKind.Drafts => "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+        MailFolderKind.All => "M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 12H4V8h16v10z",
+        MailFolderKind.Junk => "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z",
+        MailFolderKind.Trash => "M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+        _ => "M17.63 5.84A2 2 0 0 0 16 5L5 5.01A2 2 0 0 0 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z"
+    };
+}
+
+public sealed record MailMessageSummary(
+    UniqueId Id,
+    string Subject,
+    string From,
+    DateTimeOffset Date,
+    string Preview,
+    bool IsUnread)
+{
+    public string SenderName
+    {
+        get
+        {
+            var name = From;
+            var angle = name.IndexOf('<');
+            if (angle > 0)
+            {
+                name = name[..angle];
+            }
+
+            name = name.Trim().Trim('"').Trim();
+            return string.IsNullOrEmpty(name) ? From : name;
+        }
+    }
+
+    public string SenderInitial =>
+        SenderName.FirstOrDefault(char.IsLetterOrDigit) is var c && c != default
+            ? char.ToUpperInvariant(c).ToString()
+            : "?";
+
+    private static readonly string[] Palette =
+    [
+        "#e74c3c", "#e67e22", "#f1c40f", "#27ae60", "#16a085",
+        "#1d99f3", "#3f51b5", "#9b59b6", "#e91e63", "#795548"
+    ];
+
+    public IBrush AvatarBrush
+    {
+        get
+        {
+            var hash = 0;
+            foreach (var c in SenderName.ToLowerInvariant())
+            {
+                hash = unchecked(hash * 31 + c);
+            }
+
+            return Brush.Parse(Palette[(int)((uint)hash % Palette.Length)]);
+        }
+    }
+
+    public FontWeight TitleWeight => IsUnread ? FontWeight.Bold : FontWeight.Normal;
+
+    public string DateLabel
+    {
+        get
+        {
+            var local = Date.ToLocalTime();
+            var today = DateTime.Today;
+            if (local.Date == today)
+            {
+                return local.ToString("HH:mm");
+            }
+
+            return local.Year == today.Year ? local.ToString("d MMM") : local.ToString("dd/MM/yy");
+        }
+    }
+}
+
+public sealed record MailMessageContent(
+    UniqueId Id,
+    string Subject,
+    string From,
+    string To,
+    DateTimeOffset Date,
+    string Body);
+
+public sealed record OutgoingMessage(string To, string Subject, string Body);

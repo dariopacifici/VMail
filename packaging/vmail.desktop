@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=VMail
+GenericName=Client for Gmail
+GenericName[it]=Client per Gmail
+Comment=Read and send your Gmail messages
+Comment[it]=Leggi e invia la posta di Gmail
+Exec=vmail
+Icon=vmail
+Terminal=false
+Categories=Network;Email;Qt;KDE;
+Keywords=email;mail;gmail;imap;smtp;posta;
+StartupNotify=true
+StartupWMClass=VMail
