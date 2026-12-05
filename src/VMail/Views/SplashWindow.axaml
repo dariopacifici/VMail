@@ -41,7 +41,7 @@
           <TextBlock Text="Client for Gmail" FontSize="18" Foreground="#CFE8F8" />
           <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,14,0,0">
             <TextBlock Text="by" FontSize="13" Foreground="#8FA9BD" VerticalAlignment="Center" />
-            <TextBlock Text="_Dev" FontSize="13" FontWeight="SemiBold" Foreground="#F6A623"
+            <TextBlock Text="_dpDev" FontSize="13" FontWeight="SemiBold" Foreground="#F6A623"
                        FontFamily="monospace" VerticalAlignment="Center" />
           </StackPanel>
         </StackPanel>
